@@ -1,0 +1,1049 @@
+:root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --surface2: #1e1e1e;
+    --border: #2a2a2a;
+    --gold: #c9a84c;
+    --gold-dim: #7a6030;
+    --red: #e05a5a;
+    --blue: #5a7d9a;
+    --green: #6a9a7a;
+    --text: #e8e0d0;
+    --text-dim: #7a7060;
+    --text-mid: #a89880;
+    /* aliases used by v2 logic */
+    --ink: #0d0d0d;
+    --paper: #161616;
+    --paper2: #1e1e1e;
+    --paper3: #252525;
+    --gold-light: #c9a84c;
+    --shadow: rgba(0, 0, 0, 0.4);
+
+    /* Typography Scale */
+    --font-xs: 12px;
+    --font-sm: 14px;
+    --font-md: 16px;
+    --font-lg: 18px;
+    --font-xl: 24px;
+    --font-2xl: 32px;
+    --font-3xl: 48px;
+    --font-huge: 80px;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: var(--font-md);
+    line-height: 1.6;
+    min-height: 100vh;
+}
+
+body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.35;
+}
+
+/* ── HEADER ── */
+.header {
+    background: var(--surface);
+    color: var(--text);
+    padding: 18px 32px 14px;
+    display: flex;
+    align-items: flex-end;
+    gap: 24px;
+    border-bottom: 1px solid var(--border);
+}
+
+.logo {
+    font-family: 'Noto Sans TC', sans-serif;
+    font-size: var(--font-huge);
+    transform: scale(0.58); /* 稍微縮小以適應較長的文字 */
+    transform-origin: left bottom;
+    font-weight: 500;
+    letter-spacing: 2px;
+    color: var(--gold);
+    line-height: 1;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    white-space: nowrap;
+}
+
+.logo em {
+    font-style: normal;
+    color: var(--text);
+}
+
+.logo .en {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 0.75em;
+    letter-spacing: 3px;
+    color: var(--text-mid);
+    opacity: 0.8;
+}
+
+.header-sub {
+    font-size: var(--font-xs);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+}
+
+.header-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+.header-meta {
+    font-size: var(--font-xs);
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-align: right;
+    line-height: 1.6;
+}
+
+/* ── LAYOUT ── */
+.app {
+    display: grid;
+    grid-template-columns: 320px 1fr 340px;
+    height: calc(100vh - 80px);
+    overflow: hidden;
+}
+
+/* ── COLUMN BASE ── */
+.col {
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 16px;
+}
+
+.col:last-child {
+    border-right: none;
+}
+
+/* ── SECTION ── */
+.sec {
+    margin-bottom: 16px;
+}
+
+.sec-title {
+    font-size: var(--font-xs);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+}
+
+/* ── SONG LIST ── */
+.song-item {
+    padding: 10px 12px;
+    cursor: pointer;
+    border-radius: 2px;
+    border-left: 3px solid transparent;
+    transition: all 0.15s;
+    margin-bottom: 2px;
+}
+
+.song-item:hover {
+    background: var(--paper2);
+    border-left-color: var(--gold-light);
+}
+
+.song-item.active {
+    background: var(--paper3);
+    border-left-color: var(--gold);
+}
+
+.song-title {
+    font-size: var(--font-md);
+    font-family: 'DM Mono', monospace;
+    color: var(--text);
+    display: block;
+}
+
+.song-meta {
+    font-size: var(--font-xs);
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    margin-top: 4px;
+    display: flex;
+    gap: 12px;
+}
+
+.tag-bebop {
+    color: var(--red);
+}
+
+.tag-bossa {
+    color: var(--blue);
+}
+
+.tag-blue-note {
+    color: var(--green);
+}
+
+/* ── KEY SELECTOR ── */
+.key-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 3px;
+}
+
+.key-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    font-family: 'DM Mono', monospace;
+    font-size: var(--font-sm);
+    padding: 8px 4px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+    border-radius: 2px;
+    color: var(--text-mid);
+}
+
+.key-btn:hover {
+    background: var(--surface2);
+    color: var(--text);
+}
+
+.key-btn.active {
+    background: var(--gold);
+    color: #000;
+    border-color: var(--gold);
+}
+
+/* ── PROGRESSION ── */
+.prog-strip {
+    display: flex;
+    gap: 0;
+    flex-wrap: wrap;
+    background: var(--paper2);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 8px;
+    min-height: 52px;
+    align-items: center;
+    gap: 4px;
+}
+
+.bar-group {
+    display: flex;
+    gap: 0;
+    align-items: stretch;
+}
+
+.prog-chord-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-family: 'DM Mono', monospace;
+    font-size: var(--font-sm);
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    min-width: 64px;
+    text-align: center;
+    line-height: 1.2;
+    color: var(--text);
+}
+
+.prog-chord-btn:hover {
+    background: var(--surface2);
+}
+
+.prog-chord-btn.current {
+    background: var(--gold);
+    color: #000;
+    border-color: var(--gold);
+    z-index: 1;
+    box-shadow: 0 2px 8px rgba(201, 168, 76, 0.3);
+}
+
+.prog-chord-btn .tritone-hint {
+    display: block;
+    font-size: var(--font-xs);
+    color: var(--red);
+    margin-top: 3px;
+    letter-spacing: 0.5px;
+}
+
+.prog-chord-btn.current .tritone-hint {
+    color: #ffd;
+}
+
+.bar-sep {
+    width: 1px;
+    background: var(--border);
+    margin: 0 8px;
+    align-self: stretch;
+}
+
+.chord-counter {
+    font-size: var(--font-xs);
+    color: var(--text-dim);
+    letter-spacing: 1px;
+}
+
+.label-xs {
+    font-size: var(--font-xs);
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+}
+
+/* ── BIG CHORD CENTER ── */
+.chord-center {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+}
+
+.chord-big {
+    font-family: 'DM Mono', monospace;
+    font-size: var(--font-huge);
+    font-weight: 500;
+    line-height: 1;
+    color: var(--gold);
+    letter-spacing: -2px;
+}
+
+.chord-big .chord-type {
+    font-size: var(--font-3xl);
+    font-weight: 300;
+    font-style: normal;
+    color: var(--text);
+    vertical-align: baseline;
+    margin-left: 4px;
+    letter-spacing: -1px;
+}
+
+.chord-function-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.function-badge {
+    font-size: var(--font-xs);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 2px;
+}
+
+.badge-tonic {
+    background: rgba(26, 107, 74, 0.1);
+    color: var(--green);
+    border: 1px solid rgba(26, 107, 74, 0.3);
+}
+
+.badge-subdominant {
+    background: rgba(26, 74, 122, 0.1);
+    color: var(--blue);
+    border: 1px solid rgba(26, 74, 122, 0.3);
+}
+
+.badge-dominant {
+    background: rgba(155, 44, 44, 0.1);
+    color: var(--red);
+    border: 1px solid rgba(155, 44, 44, 0.3);
+}
+
+.tension-dots {
+    display: flex;
+    gap: 3px;
+    align-items: center;
+}
+
+.t-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--border);
+}
+
+.t-dot.filled {
+    background: var(--gold);
+}
+
+.t-dot.hot {
+    background: var(--red);
+}
+
+.degree-label {
+    font-size: var(--font-sm);
+    color: var(--text-dim);
+    letter-spacing: 1px;
+}
+
+/* ── INTERVALS DISPLAY ── */
+.intervals-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+}
+
+.interval-chip {
+    font-size: var(--font-xs);
+    padding: 4px 10px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text-mid);
+    letter-spacing: 0.5px;
+}
+
+.interval-chip.root {
+    background: var(--gold);
+    color: #000;
+    border-color: var(--gold);
+}
+
+.interval-chip.third {
+    background: rgba(224, 90, 90, 0.1);
+    color: var(--red);
+    border-color: rgba(224, 90, 90, 0.3);
+}
+
+.interval-chip.seventh {
+    background: rgba(90, 155, 224, 0.1);
+    color: var(--blue);
+    border-color: rgba(90, 155, 224, 0.3);
+}
+
+.interval-chip.extension {
+    background: rgba(201, 168, 76, 0.1);
+    color: var(--gold);
+    border-color: rgba(201, 168, 76, 0.3);
+}
+
+/* ── VOICING CARDS ── */
+.voicings-area {
+    padding: 0 24px 20px;
+}
+
+.voicing-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+}
+
+.voicing-card:hover {
+    border-color: var(--gold-dim);
+    box-shadow: 0 2px 12px var(--shadow);
+}
+
+.voicing-card.selected {
+    border-color: var(--gold);
+    background: rgba(201, 168, 76, 0.06);
+    box-shadow: 0 3px 16px rgba(201, 168, 76, 0.15);
+}
+
+.voicing-card.recommended::before {
+    content: '★ 推薦';
+    position: absolute;
+    top: -1px;
+    right: 12px;
+    font-size: var(--font-xs);
+    letter-spacing: 1px;
+    background: var(--gold);
+    color: #000;
+    padding: 2px 7px;
+    border-radius: 0 0 3px 3px;
+}
+
+.voicing-header {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.voicing-name {
+    font-size: var(--font-sm);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+}
+
+.voicing-level {
+    font-size: var(--font-xs);
+    padding: 2px 6px;
+    border-radius: 2px;
+    background: var(--surface2);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+}
+
+/* Piano diagram */
+.piano-wrap {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+    margin-bottom: 10px;
+}
+
+.piano-diagram {
+    position: relative;
+    height: 80px;
+    width: 196px;
+    flex-shrink: 0;
+}
+
+/* White keys: C D E F G A B = 7 keys, each 26px wide */
+.wk {
+    position: absolute;
+    top: 0;
+    width: 26px;
+    height: 80px;
+    background: #ddd8cc;
+    border: 1px solid #999;
+    border-radius: 0 0 4px 4px;
+}
+
+.bk {
+    position: absolute;
+    top: 0;
+    width: 16px;
+    height: 50px;
+    background: #1a1410;
+    border: 1px solid #333;
+    border-radius: 0 0 3px 3px;
+    z-index: 2;
+}
+
+.wk.lit {
+    background: var(--gold-light) !important;
+    border-color: var(--gold) !important;
+}
+
+.bk.lit {
+    background: var(--gold) !important;
+    border-color: var(--gold-light) !important;
+}
+
+.wk.bass {
+    border-color: var(--gold) !important;
+}
+
+.bk.bass {
+    border-color: var(--gold) !important;
+}
+
+.key-label {
+    position: absolute;
+    bottom: 5px;
+    font-size: var(--font-xs);
+    font-family: 'DM Mono', monospace;
+    color: #444;
+    letter-spacing: 0;
+    white-space: nowrap;
+    pointer-events: none;
+    background: transparent !important; /* 確保標籤背景透明，不裁切文字 */
+    overflow: visible;
+}
+
+.key-label.type-bk {
+    bottom: 35px; /* 移到 50px 黑鍵的底部附近 (80-50=30, 再往上 5px) */
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.wk.lit .key-label,
+.wk.bass .key-label {
+    color: #111;
+}
+
+.bk.lit .key-label,
+.bk.bass .key-label {
+    color: #fff;
+    opacity: 1;
+}
+
+.voicing-notes-list {
+    flex: 1;
+}
+
+.note-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+    font-size: var(--font-sm);
+}
+
+.note-name-big {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: var(--font-lg);
+    letter-spacing: 1px;
+    min-width: 30px;
+    color: var(--text);
+}
+
+.note-role {
+    font-size: var(--font-xs);
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    min-width: 50px;
+}
+
+.note-finger {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--font-xs);
+    color: var(--text-mid);
+    flex-shrink: 0;
+}
+
+.note-row.is-bass .note-name-big {
+    color: var(--gold);
+    opacity: 0.85;
+}
+
+.note-row.is-bass .note-finger {
+    background: transparent;
+    border-color: var(--gold-dim);
+    color: var(--gold);
+}
+
+/* 3th - Steal Blue */
+.note-row.is-3th .note-role,
+.note-row.is-3th .note-name-big {
+    color: var(--blue);
+    font-weight: 500;
+}
+
+.wk.lit.is-3th, .bk.lit.is-3th {
+    background: var(--blue) !important;
+    border-color: #3e5a72 !important;
+}
+
+.key-label.is-3th {
+    color: #eee !important;
+    background: rgba(40, 60, 80, 0.6);
+    padding: 0 4px;
+    border-radius: 2px;
+}
+
+/* 7th - Forest Green */
+.note-row.is-7th .note-role,
+.note-row.is-7th .note-name-big {
+    color: var(--green);
+    font-weight: 500;
+}
+
+.wk.lit.is-7th, .bk.lit.is-7th {
+    background: var(--green) !important;
+    border-color: #4b6a5a !important;
+}
+
+.key-label.is-7th {
+    color: #eee !important;
+    background: rgba(40, 80, 60, 0.6);
+    padding: 0 4px;
+    border-radius: 2px;
+}
+
+.voicing-tip {
+    font-size: var(--font-sm);
+    color: var(--text-mid);
+    line-height: 1.7;
+    border-left: 2px solid var(--border);
+    padding-left: 12px;
+    margin-top: 12px;
+}
+
+.voicing-tip strong {
+    color: var(--gold);
+}
+
+/* ── SCALE / THEORY PANEL ── */
+.scale-keyboard {
+    position: relative;
+    height: 60px;
+    width: 100%;
+    background: var(--paper2);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    margin-bottom: 10px;
+    overflow: hidden;
+}
+
+.avoid-note-row {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.avoid-note {
+    font-size: var(--font-xs);
+    padding: 3px 8px;
+    border-radius: 2px;
+    letter-spacing: 1px;
+}
+
+.avoid-avoid {
+    background: rgba(224, 90, 90, 0.08);
+    color: var(--red);
+    border: 1px solid rgba(224, 90, 90, 0.25);
+}
+
+.avoid-color {
+    background: rgba(201, 168, 76, 0.1);
+    color: var(--gold);
+    border: 1px solid rgba(201, 168, 76, 0.3);
+}
+
+.avoid-normal {
+    background: var(--surface2);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+}
+
+/* ── REHARMONIZATION ── */
+.reharm-box {
+    background: rgba(224, 90, 90, 0.04);
+    border: 1px solid rgba(224, 90, 90, 0.15);
+    border-radius: 2px;
+    padding: 12px;
+}
+
+.reharm-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: var(--font-sm);
+    margin-bottom: 8px;
+}
+
+.reharm-label {
+    color: var(--text-dim);
+    font-size: var(--font-xs);
+    letter-spacing: 1px;
+    min-width: 80px;
+}
+
+.reharm-orig {
+    color: var(--text);
+}
+
+.reharm-arrow {
+    color: var(--text-dim);
+}
+
+.reharm-new {
+    color: var(--red);
+    font-weight: 500;
+}
+
+.reharm-why {
+    font-size: var(--font-xs);
+    color: var(--text-dim);
+    line-height: 1.6;
+    margin-top: 8px;
+}
+
+/* ── CONTROLS ── */
+.controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+}
+
+.btn {
+    font-family: 'DM Mono', monospace;
+    font-size: var(--font-sm);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 10px 20px;
+    border: 1px solid;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s;
+}
+
+.btn-primary {
+    background: var(--gold);
+    color: #000;
+    border-color: var(--gold);
+}
+
+.btn-primary:hover {
+    background: var(--gold-light);
+}
+
+.btn-ghost {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--text-mid);
+}
+
+.btn-ghost:hover {
+    border-color: var(--gold);
+    color: var(--text);
+}
+
+/* ── TRITONE VISUAL ── */
+.tritone-shared-viz {
+    margin: 14px 0;
+    padding: 12px;
+    background: rgba(0,0,0,0.2);
+    border-radius: 4px;
+    border: 1px dashed var(--border);
+}
+
+.tritone-diagram {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 15px;
+    margin-bottom: 8px;
+}
+
+.tritone-diagram.reverse {
+    opacity: 0.7;
+    transform: translateY(-5px);
+}
+
+.t-node {
+    background: var(--surface2);
+    border: 1px solid var(--gold-dim);
+    color: var(--gold);
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: var(--font-sm);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 50px;
+}
+
+.t-node small {
+    font-size: 8px;
+    text-transform: uppercase;
+    opacity: 0.5;
+    margin-top: 2px;
+}
+
+.t-link {
+    color: var(--gold-dim);
+    font-size: 16px;
+    font-weight: bold;
+    letter-spacing: -2px;
+}
+
+/* ── ADVANCED TIP ── */
+.chord-tip-container {
+    margin-top: 14px;
+    min-height: 24px;
+}
+
+.advanced-tip {
+    font-size: var(--font-xs);
+    color: var(--text-mid);
+    background: rgba(201, 168, 76, 0.05);
+    border: 1px solid rgba(201, 168, 76, 0.15);
+    padding: 8px 12px;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    animation: fadeIn 0.4s ease-out;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.badge-adv {
+    background: var(--gold);
+    color: #111;
+    padding: 2px 6px;
+    border-radius: 2px;
+    font-weight: bold;
+    margin-right: 10px;
+}
+
+.btn-red {
+    background: transparent;
+    border-color: rgba(224, 90, 90, 0.3);
+    color: var(--red);
+}
+
+.btn-red:hover {
+    background: rgba(224, 90, 90, 0.08);
+}
+
+.bpm-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.bpm-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: var(--font-2xl);
+    color: var(--gold);
+    min-width: 52px;
+    text-align: right;
+    line-height: 1;
+}
+
+.bpm-unit {
+    font-size: var(--font-xs);
+    color: var(--text-dim);
+    letter-spacing: 2px;
+}
+
+input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 2px;
+    background: var(--border);
+    width: 70px;
+    outline: none;
+}
+
+input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 11px;
+    height: 11px;
+    background: var(--gold);
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+/* Beat indicator */
+.beats {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+}
+
+.beat-pip {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: background 0.06s, transform 0.06s;
+}
+
+.beat-pip.on {
+    background: var(--gold);
+    transform: scale(1.4);
+}
+
+.beat-pip:first-child.on {
+    background: var(--red);
+}
+
+/* Toggle switches */
+.toggle-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+.toggle-btn {
+    font-size: var(--font-xs);
+    letter-spacing: 1px;
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    border-radius: 2px;
+    transition: all 0.15s;
+}
+
+.toggle-btn:hover {
+    border-color: var(--gold-dim);
+    color: var(--text);
+}
+
+.toggle-btn.on {
+    background: var(--red);
+    color: #fff;
+    border-color: var(--red);
+}
+
+/* Rhythm hints */
+.rhythm-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 12px 16px;
+    font-size: var(--font-sm);
+    color: var(--text-mid);
+    line-height: 2;
+    letter-spacing: 1px;
+    font-family: 'DM Mono', monospace;
+}
+
+.beat-strong {
+    color: var(--text);
+    font-weight: 500;
+}
+
+.beat-off {
+    color: var(--gold);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+    width: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 2px;
+}
+
+.empty-msg {
+    color: var(--text-dim);
+    font-size: var(--font-sm);
+    font-style: italic;
+    padding: 12px 0;
+}
+
