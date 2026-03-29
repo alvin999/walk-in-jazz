@@ -1,0 +1,83 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Controls from '../components/Controls.svelte';
+import Sidebar from '../components/Sidebar.svelte';
+import MainView from '../components/MainView.svelte';
+import TheoryPanel from '../components/TheoryPanel.svelte';
+---
+
+<Layout title="步之佈爵 Walk In Jazz">
+	<Header />
+	
+	<main>
+		<!-- 互動控制列 -->
+		<Controls client:load />
+
+		<!-- 三欄式主要架構 -->
+		<div class="app">
+			<!-- 第一欄：Song + Key -->
+			<div class="col side-col">
+				<Sidebar client:load />
+			</div>
+
+			<!-- 第二欄：Main Display -->
+			<div class="col main-col">
+				<MainView client:load />
+			</div>
+
+			<!-- 第三欄：Theory + Reharm -->
+			<div class="col theory-col">
+				<TheoryPanel client:load />
+			</div>
+		</div>
+	</main>
+</Layout>
+
+<style>
+	main {
+		display: flex;
+		flex-direction: column;
+		height: 100vh;
+	}
+
+	.app {
+		display: grid;
+		grid-template-columns: 320px 1fr 340px;
+		flex: 1;
+		overflow: hidden;
+	}
+
+	.col {
+		border-right: 1px solid var(--border);
+		overflow-y: auto;
+		padding: 16px;
+	}
+
+	.col:last-child {
+		border-right: none;
+	}
+
+	.main-col {
+		padding: 0; /* MainView 自己處理內部 Padding 以適應 ChordCenter */
+	}
+
+	/* Tablet & Mobile Responsive */
+	@media screen and (max-width: 1023px) {
+		.app {
+			display: block;
+			overflow-y: auto;
+		}
+		.col {
+			width: 100%;
+			border-right: none;
+			border-bottom: 1px solid var(--border);
+			height: auto;
+			overflow-y: visible;
+		}
+		/* 在移動端讓 MainView 優先顯示 */
+		.main-col {
+			order: -1;
+		}
+	}
+</style>

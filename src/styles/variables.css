@@ -1,0 +1,31 @@
+:root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --surface2: #1e1e1e;
+    --border: #2a2a2a;
+    --gold: #c9a84c;
+    --gold-dim: #7a6030;
+    --red: #e05a5a;
+    --blue: #5a7d9a;
+    --green: #6a9a7a;
+    --text: #e8e0d0;
+    --text-dim: #7a7060;
+    --text-mid: #a89880;
+    /* aliases used by v2 logic */
+    --ink: #0d0d0d;
+    --paper: #161616;
+    --paper2: #1e1e1e;
+    --paper3: #252525;
+    --gold-light: #c9a84c;
+    --shadow: rgba(0, 0, 0, 0.4);
+
+    /* Typography Scale */
+    --font-xs: 12px;
+    --font-sm: 14px;
+    --font-md: 16px;
+    --font-lg: 18px;
+    --font-xl: 24px;
+    --font-2xl: 32px;
+    --font-3xl: 48px;
+    --font-huge: 80px;
+}

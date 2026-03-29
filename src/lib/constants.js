@@ -8,13 +8,25 @@ export function ni(n) {
     return NOTES.indexOf(n);
 }
 
-export function noteAt(root, semi) {
+export function noteAt(root, semi, preferSharps = false) {
     const r = ni(root);
     if (r < 0) return '?';
     const idx = (r + semi) % 12;
     const n = NOTES[idx];
+    if (preferSharps) return NOTE_NICE(n);
     return SHARP_TO_FLAT_NICE[n] || NOTE_NICE(n);
 }
+
+export const displayNote = (n, preferSharps = false) => {
+    let note;
+    if (typeof n === 'number') {
+        note = NOTES[n % 12];
+    } else {
+        note = n;
+    }
+    if (preferSharps) return NOTE_NICE(note);
+    return SHARP_TO_FLAT_NICE[note] || NOTE_NICE(note);
+};
 
 // Chord type definitions
 export const CTYPES = {

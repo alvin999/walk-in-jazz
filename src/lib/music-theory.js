@@ -1,10 +1,11 @@
-import { NOTES, ni, noteAt, FLAT_TO_SHARP, SHARP_TO_FLAT_NICE } from '../data/constants.js';
+import { NOTES, ni, noteAt, FLAT_TO_SHARP, SHARP_TO_FLAT_NICE } from './constants.js';
 
 export function parseChord(name) {
     if (!name) return null;
     const m = name.match(/^([A-G][#b]?)(.*)/);
     if (!m) return null;
-    let root = m[1];
+    let rawRoot = m[1];
+    let root = rawRoot;
     if (FLAT_TO_SHARP[root]) root = FLAT_TO_SHARP[root];
     const raw = m[2] || 'maj7';
     const typeMap = {
@@ -12,7 +13,7 @@ export function parseChord(name) {
         'dim7': 'dim7', 'maj7#11': 'maj7#11', 'm9': 'm9', '9': '9', '7b9': '7b9', '7#9': '7#9',
         '13': '13', 'mMaj7': 'mMaj7'
     };
-    return { root, type: typeMap[raw] || raw };
+    return { root, rawRoot, type: typeMap[raw] || raw };
 }
 
 export function formatCh(name) {
@@ -27,7 +28,7 @@ export function getDegreeLabel(root, key, ct) {
     const ki = ni(key);
     const diff = (ri - ki + 12) % 12;
     const degMap = { 0: 'I', 1: '♭II', 2: 'II', 3: '♭III', 4: 'III', 5: 'IV', 6: '♭V/♯IV', 7: 'V', 8: '♭VI', 9: 'VI', 10: '♭VII', 11: 'VII' };
-    return `${degMap[diff]} of ${SHARP_TO_FLAT_NICE[key] || key}`;
+    return `${degMap[diff]} / ${SHARP_TO_FLAT_NICE[key] || key}`;
 }
 
 export function isDom(name) {
