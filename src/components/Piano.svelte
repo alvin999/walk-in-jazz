@@ -13,26 +13,22 @@
         { semi: 13, left: 18 + 182 }, { semi: 15, left: 44 + 182 }, { semi: 18, left: 96 + 182 }, { semi: 20, left: 122 + 182 }, { semi: 22, left: 148 + 182 }
     ];
 
-    function getNoteInfo(semi) {
-        return litNotes.find(n => n.semi === semi);
-    }
-
-    // 將 MIDI note (e.g. 48..71 = C3..B4) 對應到鋼琴圖示的 0..23 與判斷對錯
+    // 使用響應式 Map 確保 litNotes 更新時，Svelte 模板能即時重繪每個琴鍵
+    $: noteMap = new Map(litNotes.map(n => [n.semi, n]));
     $: targetPitchClasses = new Set(litNotes.map(n => n.pitchClass ?? (n.semi % 12)));
     $: targetSemis = new Set(litNotes.map(n => n.semi));
 
-    function getMidiState(semi, pressed) {
+    function getMidiState(semi, pressed, strict, pitchClasses, semis) {
         if (!pressed || pressed.length === 0) return null;
-        // C3 = 48
-        const midiForKey = 48 + semi;
+        const midiForKey = 12 * (baseOctave + 1) + semi;
         const pcForKey = semi % 12;
 
         const isExactPressed = pressed.includes(midiForKey);
-        const isPcPressed = !$strictOctave && pressed.some(m => (m % 12) === pcForKey);
+        const isPcPressed = !strict && pressed.some(m => (m % 12) === pcForKey);
 
         if (!isExactPressed && !isPcPressed) return null;
 
-        const isCorrect = $strictOctave ? targetSemis.has(semi) : targetPitchClasses.has(pcForKey);
+        const isCorrect = strict ? semis.has(semi) : pitchClasses.has(pcForKey);
         return isCorrect ? 'hit' : 'miss';
     }
 
@@ -59,8 +55,8 @@
 <div class="piano-container" class:large>
     <div class="piano-diagram">
         {#each WK_INDEX as semi, i}
-            {@const note = getNoteInfo(semi)}
-            {@const midiState = getMidiState(semi, $pressedMidiNotes)}
+            {@const note = noteMap.get(semi)}
+            {@const midiState = getMidiState(semi, $pressedMidiNotes, $strictOctave, targetPitchClasses, targetSemis)}
             <button
                 type="button"
                 class="wk"
@@ -87,8 +83,8 @@
         {/each}
 
         {#each BK_INFO as bk}
-            {@const note = getNoteInfo(bk.semi)}
-            {@const midiState = getMidiState(bk.semi, $pressedMidiNotes)}
+            {@const note = noteMap.get(bk.semi)}
+            {@const midiState = getMidiState(bk.semi, $pressedMidiNotes, $strictOctave, targetPitchClasses, targetSemis)}
             <button
                 type="button"
                 class="bk"
