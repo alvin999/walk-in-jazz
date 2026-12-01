@@ -10,6 +10,7 @@
         computeVoiceLeadingHint, findBestVoicingIndex, isSharpKey
     } from '../lib/music-theory.js';
     import Piano from './Piano.svelte';
+    import PracticeBanner from './PracticeBanner.svelte';
     import * as Audio from '../lib/audio-engine.js';
 
     $: chords = $activeChords;
@@ -83,6 +84,8 @@
 </script>
 
 <div class="col-main">
+    <PracticeBanner />
+
     <!-- Chord big display + Next chord preview -->
     <div class="chord-center" class:midi-success={$midiMatchSuccess}>
         {#if chordStr && chordData}

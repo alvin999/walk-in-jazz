@@ -11,6 +11,7 @@ import {
     isPlaying,
     activeChords,
     currentChordIdx,
+    currentKey,
     selectedVoicingIdx,
     bassAccompaniment,
     autoVoiceLeading
@@ -18,6 +19,7 @@ import {
 import { CTYPES, VOICINGS } from './constants.js';
 import { parseChord, resolveVoicing, checkMidiMatch, findBestVoicingIndex } from './music-theory.js';
 import * as Audio from './audio-engine.js';
+import { recordRoundComplete } from './practice-progress.js';
 
 let midiAccess = null;
 const activeNotesSet = new Set();
@@ -121,7 +123,11 @@ function evaluateWaitMode() {
             midiMatchSuccess.set(false);
             const chords = get(activeChords);
             if (chords.length > 0) {
-                const nextIdx = (get(currentChordIdx) + 1) % chords.length;
+                const prevIdx = get(currentChordIdx);
+                const nextIdx = (prevIdx + 1) % chords.length;
+                if (prevIdx === chords.length - 1 && nextIdx === 0) {
+                    recordRoundComplete(get(currentKey));
+                }
                 currentChordIdx.set(nextIdx);
 
                 if (get(autoVoiceLeading)) {

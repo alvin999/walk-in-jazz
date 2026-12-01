@@ -1,3 +1,4 @@
+import { Note, Interval } from 'tonal';
 import { NOTES, CTYPES, VOICINGS, ni, noteAt, displayNote, FLAT_TO_SHARP, SHARP_TO_FLAT_NICE } from './constants.js';
 
 export function parseChord(name) {
@@ -26,13 +27,17 @@ export function formatCh(name) {
 export function transposeChord(chordStr, semitones, preferSharps = false) {
     const p = parseChord(chordStr);
     if (!p) return chordStr;
-    const newIdx = (ni(p.root) + semitones + 120) % 12;
-    const rawNote = NOTES[newIdx];
-    const newRoot = preferSharps ? rawNote : (
-        { 'C#': 'Db', 'D#': 'Eb', 'F#': 'Gb', 'G#': 'Ab', 'A#': 'Bb' }[rawNote] || rawNote
-    );
+    const iv = Interval.fromSemitones(((semitones % 12) + 12) % 12);
+    let transposed = Note.simplify(Note.transpose(p.rawRoot, iv));
+    const chroma = Note.chroma(transposed);
+    if (chroma !== undefined) {
+        const rawNote = NOTES[chroma];
+        transposed = preferSharps ? rawNote : (
+            { 'C#': 'Db', 'D#': 'Eb', 'F#': 'Gb', 'G#': 'Ab', 'A#': 'Bb' }[rawNote] || rawNote
+        );
+    }
     const suffix = chordStr.slice(p.rawRoot.length);
-    return newRoot + suffix;
+    return transposed + suffix;
 }
 
 export function getTransposeDelta(fromKey, toKey) {

@@ -2,6 +2,7 @@ import { get } from 'svelte/store';
 import {
     activeChords,
     currentChordIdx,
+    currentKey,
     isPlaying,
     bpm,
     currentBeat,
@@ -13,6 +14,7 @@ import {
 import * as Audio from './audio-engine.js';
 import { parseChord, resolveVoicing, findBestVoicingIndex } from './music-theory.js';
 import { VOICINGS, CTYPES } from './constants.js';
+import { recordRoundComplete } from './practice-progress.js';
 
 let timer = null;
 let internalBeat = 0;
@@ -52,7 +54,11 @@ function tick() {
     if (internalBeat === 0) {
         const chords = get(activeChords);
         if (chords.length > 0) {
-            const nextIdx = (get(currentChordIdx) + 1) % chords.length;
+            const prevIdx = get(currentChordIdx);
+            const nextIdx = (prevIdx + 1) % chords.length;
+            if (prevIdx === chords.length - 1 && nextIdx === 0) {
+                recordRoundComplete(get(currentKey));
+            }
             currentChordIdx.set(nextIdx);
         }
     }
