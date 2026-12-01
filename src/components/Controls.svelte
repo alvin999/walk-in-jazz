@@ -1,15 +1,28 @@
 <script>
-    import { isPlaying, bpm, currentBeat, audioStatus, audioInitialized, currentChordIdx } from '../lib/store.js';
+    import { onMount } from 'svelte';
+    import {
+        isPlaying, bpm, currentBeat, audioStatus, audioInitialized,
+        currentChordIdx, activeChords, practiceMode, bassAccompaniment,
+        metronomeEnabled, autoVoiceLeading, waitMode,
+        midiSupported, midiConnected, midiDeviceName, midiError
+    } from '../lib/store.js';
     import * as Audio from '../lib/audio-engine.js';
-    import '../lib/playback-engine.js'; // 導入以啟動監聽器
+    import { connectMidi, checkMidiSupport } from '../lib/midi-engine.js';
+    import '../lib/playback-engine.js';
+
+    export let onToggleDrawer = null;
+
+    onMount(() => {
+        checkMidiSupport();
+    });
 
     async function ensureAudio() {
         if (!$audioInitialized) {
-            audioStatus.set('🎹 音色快遞中...');
+            audioStatus.set('🎹 載入鋼琴音色...');
             await Audio.initAudio(() => {
                 audioInitialized.set(true);
-                audioStatus.set('🎷 準備就緒');
-                setTimeout(() => audioStatus.set(''), 3000);
+                audioStatus.set('🎷 音色就緒');
+                setTimeout(() => audioStatus.set(''), 2500);
             });
         }
     }
@@ -19,89 +32,230 @@
         isPlaying.update(p => !p);
     }
 
-    function handleStop() {
-        isPlaying.set(false);
-    }
-
     function moveChord(dir) {
-        currentChordIdx.update(i => i + dir);
+        const len = $activeChords.length;
+        if (len === 0) return;
+        currentChordIdx.update(i => (i + dir + len) % len);
     }
 
     function handleBpmInput(e) {
-        bpm.set(parseInt(e.target.value));
+        bpm.set(parseInt(e.target.value, 10));
+    }
+
+    async function handleConnectMidi() {
+        await ensureAudio();
+        await connectMidi();
+    }
+
+    function handleKeydown(e) {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (e.code === 'Space') {
+            e.preventDefault();
+            handleTogglePlay();
+        } else if (e.code === 'ArrowLeft') {
+            e.preventDefault();
+            moveChord(-1);
+        } else if (e.code === 'ArrowRight') {
+            e.preventDefault();
+            moveChord(1);
+        }
     }
 </script>
 
+<svelte:window on:keydown={handleKeydown} />
+
 <div class="controls">
-    <button class="btn btn-primary" on:click={handleTogglePlay}>
-        {$isPlaying ? '■ 停止' : '▶ 練習'}
-    </button>
-    <button class="btn btn-ghost" on:click={() => moveChord(-1)}>← 前</button>
-    <button class="btn btn-ghost" on:click={() => moveChord(1)}>後 →</button>
-    <button class="btn btn-red" on:click={handleStop} style="padding:8px 10px;">■</button>
+    <div class="ctrl-group">
+        {#if $practiceMode === 'focus' && onToggleDrawer}
+            <button class="btn btn-ghost" on:click={() => onToggleDrawer('songs')} title="選擇曲目與調性">
+                ☰ 曲目/調性
+            </button>
+        {/if}
 
-    <div class="beats">
-        {#each [0, 1, 2, 3] as i}
-            <div class="beat-pip" class:on={$currentBeat === i}></div>
-        {/each}
-    </div>
+        <button class="btn btn-primary" on:click={handleTogglePlay}>
+            {$isPlaying ? '■ 停止' : '▶ 自動伴奏'}
+        </button>
+        <button class="btn btn-ghost" on:click={() => moveChord(-1)} aria-label="上一個和弦">←</button>
+        <button class="btn btn-ghost" on:click={() => moveChord(1)} aria-label="下一個和弦">→</button>
 
-    <div class="bpm-wrap">
-        <div>
-            <div class="bpm-unit">BPM</div>
-            <div class="bpm-num">{$bpm}</div>
+        <div class="beats" title="節拍指示">
+            {#each [0, 1, 2, 3] as i}
+                <div class="beat-pip" class:on={$currentBeat === i}></div>
+            {/each}
         </div>
-        <input type="range" min="40" max="240" value={$bpm} on:input={handleBpmInput}>
     </div>
 
-    <div class="audio-settings">
-        <div id="audioStatus" class="status-text">{$audioStatus}</div>
+    <div class="ctrl-group">
+        <div class="bpm-wrap">
+            <div>
+                <div class="bpm-unit">BPM</div>
+                <div class="bpm-num">{$bpm}</div>
+            </div>
+            <input type="range" min="40" max="220" value={$bpm} on:input={handleBpmInput}>
+        </div>
     </div>
+
+    <div class="ctrl-group toggles">
+        <button
+            class="chip-btn"
+            class:active={$midiConnected}
+            class:warn={!$midiSupported}
+            on:click={handleConnectMidi}
+            title={$midiError || ($midiConnected ? `已連線：${$midiDeviceName}` : '連接 USB / 藍牙 MIDI 電鋼琴')}
+        >
+            {#if $midiConnected}
+                🎹 {$midiDeviceName}
+            {:else if !$midiSupported}
+                🎹 MIDI 不支援
+            {:else}
+                🎹 連接電鋼琴
+            {/if}
+        </button>
+
+        {#if $midiConnected}
+            <button
+                class="chip-btn"
+                class:active={$waitMode}
+                on:click={() => waitMode.update(v => !v)}
+                title="等待模式：不趕拍子，按對和弦自動跳下一個"
+            >
+                等待模式 {$waitMode ? 'ON' : 'OFF'}
+            </button>
+        {/if}
+
+        <button
+            class="chip-btn"
+            class:active={$bassAccompaniment}
+            on:click={() => bassAccompaniment.update(v => !v)}
+            title="省略根音時自動補上低音 Bass 根音"
+        >
+            Bass 根音
+        </button>
+
+        <button
+            class="chip-btn"
+            class:active={$metronomeEnabled}
+            on:click={() => metronomeEnabled.update(v => !v)}
+            title="自動伴奏時播放輕柔節拍聲"
+        >
+            節拍音
+        </button>
+
+        <button
+            class="chip-btn"
+            class:active={$autoVoiceLeading}
+            on:click={() => autoVoiceLeading.update(v => !v)}
+            title="自動切換成移動距離最短的 Voicing"
+        >
+            自動順指
+        </button>
+
+        <button
+            class="chip-btn mode-switch"
+            class:active={$practiceMode === 'theory'}
+            on:click={() => practiceMode.update(m => m === 'focus' ? 'theory' : 'focus')}
+            title="切換專注練琴模式或完整樂理模式"
+        >
+            {$practiceMode === 'focus' ? '專注模式' : '完整樂理'}
+        </button>
+    </div>
+
+    {#if $audioStatus || $midiError}
+        <div class="status-text">{$midiError || $audioStatus}</div>
+    {/if}
 </div>
 
 <style>
     .controls {
         display: flex;
         align-items: center;
-        gap: 12px;
-        padding: 10px 24px;
+        gap: 10px 14px;
+        padding: 10px 20px;
         background: var(--surface);
         border-bottom: 1px solid var(--border);
         flex-wrap: wrap;
     }
 
+    .ctrl-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .toggles {
+        margin-left: auto;
+    }
+
     .btn {
         font-family: 'DM Mono', monospace;
         font-size: var(--font-sm);
-        letter-spacing: 1.5px;
-        text-transform: uppercase;
-        padding: 10px 20px;
+        letter-spacing: 1px;
+        padding: 8px 14px;
+        min-height: 36px;
         border: 1px solid;
         cursor: pointer;
-        border-radius: 2px;
+        border-radius: 3px;
         transition: all 0.15s;
+        touch-action: manipulation;
     }
 
-    .btn-primary { background: var(--gold); color: #000; border-color: var(--gold); }
+    .btn-primary { background: var(--gold); color: #000; border-color: var(--gold); font-weight: bold; }
     .btn-ghost { background: transparent; border-color: var(--border); color: var(--text-mid); }
-    .btn-red { background: transparent; border-color: rgba(224, 90, 90, 0.3); color: var(--red); }
+    .btn-ghost:hover { border-color: var(--gold-dim); color: var(--text); }
 
-    .beats { display: flex; gap: 6px; }
-    .beat-pip { width: 8px; height: 8px; border-radius: 50%; background: var(--border); transition: all 0.1s; }
+    .chip-btn {
+        font-family: 'DM Mono', monospace;
+        font-size: 12px;
+        padding: 6px 10px;
+        min-height: 34px;
+        border: 1px solid var(--border);
+        background: var(--surface2);
+        color: var(--text-dim);
+        border-radius: 4px;
+        cursor: pointer;
+        transition: all 0.15s;
+        touch-action: manipulation;
+    }
+
+    .chip-btn.active {
+        border-color: var(--gold);
+        color: var(--gold);
+        background: rgba(201, 168, 76, 0.12);
+    }
+
+    .chip-btn.warn {
+        opacity: 0.65;
+    }
+
+    .chip-btn.mode-switch {
+        border-color: var(--blue);
+        color: var(--text-mid);
+    }
+    .chip-btn.mode-switch.active {
+        background: rgba(90, 125, 154, 0.2);
+        color: #9dc3e2;
+        border-color: var(--blue);
+    }
+
+    .beats { display: flex; gap: 6px; padding: 0 4px; }
+    .beat-pip { width: 9px; height: 9px; border-radius: 50%; background: var(--border); transition: all 0.1s; }
     .beat-pip.on { background: var(--gold); transform: scale(1.3); }
     .beat-pip:first-child.on { background: var(--red); }
 
-    .bpm-wrap { display: flex; align-items: center; gap: 10px; margin-left: auto; }
-    .bpm-num { font-family: 'Bebas Neue', sans-serif; font-size: 24px; color: var(--gold); min-width: 48px; text-align: right; }
-    .bpm-unit { font-size: 10px; color: var(--text-dim); }
+    .bpm-wrap { display: flex; align-items: center; gap: 8px; }
+    .bpm-num { font-family: 'Bebas Neue', sans-serif; font-size: 22px; line-height: 1; color: var(--gold); min-width: 36px; text-align: right; }
+    .bpm-unit { font-size: 10px; color: var(--text-dim); line-height: 1; }
+    input[type=range] { width: 76px; accent-color: var(--gold); }
 
-    input[type=range] { width: 80px; }
+    .status-text {
+        width: 100%;
+        font-size: 12px;
+        color: var(--gold-light);
+        padding-top: 2px;
+    }
 
-    .audio-settings { margin-left: 20px; border-left: 1px solid var(--border); padding-left: 20px; }
-    .status-text { font-size: 11px; color: var(--gold-light); font-weight: 500; }
-
-    @media (max-width: 767px) {
-        .bpm-wrap { margin-left: 0; width: 100%; border-top: 1px solid var(--border); padding-top: 10px; }
-        .audio-settings { margin-left: 0; border-left: none; width: 100%; }
+    @media (max-width: 900px) {
+        .toggles { margin-left: 0; }
     }
 </style>

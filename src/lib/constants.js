@@ -29,25 +29,26 @@ export const displayNote = (n, preferSharps = false) => {
 };
 
 // Chord type definitions
+// color / avoid 使用 0-11 或延伸半音偏移，搭配 INTERVAL_NAMES 顯示精確度數與音名
 export const CTYPES = {
-    'maj7': { iv: [0, 4, 7, 11], tension: 1, fn: 'tonic', scale: 'Ionian', avoid: [5], color: [9, 6], name: 'Major 7th' },
-    'm7': { iv: [0, 3, 7, 10], tension: 2, fn: 'subdominant', scale: 'Dorian', avoid: [], color: [9, 2], name: 'Minor 7th' },
-    '7': { iv: [0, 4, 7, 10], tension: 5, fn: 'dominant', scale: 'Mixolydian', avoid: [5], color: [2, 13, 6], name: 'Dominant 7th' },
-    'm7b5': { iv: [0, 3, 6, 10], tension: 7, fn: 'dominant', scale: 'Locrian ♮2', avoid: [2], color: [11, 9], name: 'Half-diminished' },
-    'dim7': { iv: [0, 3, 6, 9], tension: 8, fn: 'dominant', scale: 'Whole-Half Dim', avoid: [], color: [6], name: 'Diminished 7th' },
-    'maj7#11': { iv: [0, 4, 7, 11], tension: 3, fn: 'tonic', scale: 'Lydian', avoid: [], color: [6, 9], name: 'Lydian maj7' },
-    'm9': { iv: [0, 3, 7, 10, 14], tension: 3, fn: 'subdominant', scale: 'Dorian', avoid: [], color: [9], name: 'Minor 9th' },
-    '9': { iv: [0, 4, 7, 10, 14], tension: 4, fn: 'dominant', scale: 'Mixolydian', avoid: [5], color: [9, 13], name: 'Dominant 9th' },
-    '7b9': { iv: [0, 4, 7, 10, 13], tension: 9, fn: 'dominant', scale: 'HW Diminished', avoid: [], color: [6, 13], name: '7♭9 (Dominant)' },
-    '7#9': { iv: [0, 4, 7, 10, 15], tension: 9, fn: 'dominant', scale: 'HW Diminished', avoid: [], color: [6, 15], name: '7♯9 (Hendrix)' },
+    'maj7': { iv: [0, 4, 7, 11], tension: 1, fn: 'tonic', scale: 'Ionian', avoid: [5], color: [14, 9], name: 'Major 7th' },
+    'm7': { iv: [0, 3, 7, 10], tension: 2, fn: 'subdominant', scale: 'Dorian', avoid: [], color: [14, 9], name: 'Minor 7th' },
+    '7': { iv: [0, 4, 7, 10], tension: 5, fn: 'dominant', scale: 'Mixolydian', avoid: [5], color: [14, 21], name: 'Dominant 7th' },
+    'm7b5': { iv: [0, 3, 6, 10], tension: 7, fn: 'subdominant', scale: 'Locrian ♮2', avoid: [1], color: [14, 8], name: 'Half-diminished' },
+    'dim7': { iv: [0, 3, 6, 9], tension: 8, fn: 'dominant', scale: 'Whole-Half Dim', avoid: [], color: [14, 17], name: 'Diminished 7th' },
+    'maj7#11': { iv: [0, 4, 7, 11], tension: 3, fn: 'tonic', scale: 'Lydian', avoid: [], color: [18, 14], name: 'Lydian maj7' },
+    'm9': { iv: [0, 3, 7, 10, 14], tension: 3, fn: 'subdominant', scale: 'Dorian', avoid: [], color: [14, 9], name: 'Minor 9th' },
+    '9': { iv: [0, 4, 7, 10, 14], tension: 4, fn: 'dominant', scale: 'Mixolydian', avoid: [5], color: [14, 21], name: 'Dominant 9th' },
+    '7b9': { iv: [0, 4, 7, 10, 13], tension: 9, fn: 'dominant', scale: 'HW Diminished', avoid: [], color: [13, 21], name: '7♭9 (Dominant)' },
+    '7#9': { iv: [0, 4, 7, 10, 15], tension: 9, fn: 'dominant', scale: 'HW Diminished', avoid: [], color: [15, 20], name: '7♯9 (Hendrix)' },
     '7alt': { iv: [0, 4, 10, 13, 15, 20], tension: 10, fn: 'dominant', scale: 'Altered Scale', avoid: [], color: [13, 15, 20], name: 'Altered Dominant' },
-    '13': { iv: [0, 4, 7, 10, 14, 21], tension: 5, fn: 'dominant', scale: 'Mixolydian', avoid: [5], color: [9, 21], name: 'Dominant 13th' },
-    'mMaj7': { iv: [0, 3, 7, 11], tension: 4, fn: 'tonic', scale: 'Mel. Minor', avoid: [], color: [11], name: 'Minor-Major 7th' },
+    '13': { iv: [0, 4, 7, 10, 14, 21], tension: 5, fn: 'dominant', scale: 'Mixolydian', avoid: [5], color: [14, 21], name: 'Dominant 13th' },
+    'mMaj7': { iv: [0, 3, 7, 11], tension: 4, fn: 'tonic', scale: 'Mel. Minor', avoid: [], color: [14, 9], name: 'Minor-Major 7th' },
 };
 
 export const INTERVAL_NAMES = {
-    0: 'R', 3: 'm3', 4: 'M3', 6: '♭5', 7: 'P5', 9: 'M6', 10: 'm7', 11: 'M7',
-    13: '♭9', 14: 'M9', 15: '♯9', 20: '♭13', 21: 'M13'
+    0: 'R', 1: '♭2', 2: '2', 3: 'm3', 4: 'M3', 5: 'P4', 6: '♭5', 7: 'P5', 8: '♭13', 9: 'M6', 10: 'm7', 11: 'M7',
+    13: '♭9', 14: 'M9', 15: '♯9', 17: '11', 18: '♯11', 20: '♭13', 21: 'M13'
 };
 
 // Songs database
@@ -148,13 +149,31 @@ export const SONGS = {
 // Voicing definitions
 export const VOICINGS = [
     {
+        name: 'Guide Tones (3rd + 7th)',
+        level: '新手首選',
+        recommended: true,
+        types: ['maj7', 'm7', '7', 'm7b5', 'dim7', 'maj7#11', 'm9', '9', '7b9', '7#9', '7alt', '13', 'mMaj7'],
+        build: (root, ct) => {
+            const third = ct.iv.includes(4) ? 4 : 3;
+            const seventh = ct.iv.includes(11) ? 11 : (ct.iv.includes(9) && !ct.iv.includes(10) ? 9 : 10);
+            return {
+                notes: [
+                    { semi: third, role: '3rd', finger: 4 },
+                    { semi: seventh, role: '7th', finger: 1 },
+                ],
+                bassIdx: -1,
+                tip: '<strong>2音骨幹 (Guide Tones)</strong>：只彈 3rd 與 7th 兩根手指！這兩個音決定了 90% 的和弦性格。開啟 Bass 伴奏後，只用兩根手指就能彈完整首爵士標準曲。'
+            };
+        }
+    },
+    {
         name: 'Shell Voicing',
         level: '入門',
         recommended: false,
-        types: ['maj7', 'm7', '7', '9', '13', 'm9', '7b9', '7#9'],
+        types: ['maj7', 'm7', '7', 'm7b5', 'dim7', 'maj7#11', '9', '13', 'm9', '7b9', '7#9', '7alt', 'mMaj7'],
         build: (root, ct) => {
             const third = ct.iv.includes(4) ? 4 : 3;
-            const seventh = ct.iv.includes(11) ? 11 : 10;
+            const seventh = ct.iv.includes(11) ? 11 : (ct.iv.includes(9) && !ct.iv.includes(10) ? 9 : 10);
             return {
                 notes: [
                     { semi: 0, role: 'Root', finger: 5 },
@@ -162,29 +181,51 @@ export const VOICINGS = [
                     { semi: seventh, role: '7th', finger: 1 },
                 ],
                 bassIdx: 0,
-                tip: '<strong>Shell Voicing</strong>：只彈 Root-3rd-7th，這三個音決定和弦性格。初學者先從這個開始，定位感清晰，和弦功能明確。'
+                tip: '<strong>Shell Voicing</strong>：彈奏 Root-3rd-7th，定位感清晰、和弦功能明確，適合沒有貝斯伴奏的獨奏伴奏起手。'
             };
         }
     },
     {
-        name: 'Rootless A (Freddie Green Style)',
+        name: 'Rootless A (3-7-9)',
         level: '推薦',
         recommended: true,
-        types: ['maj7', 'm7', '7', '9', '13', '7b9', '7#9', 'm9'],
+        types: ['maj7', 'm7', '7', '9', '13', '7b9', '7#9', 'm9', 'maj7#11'],
         build: (root, ct) => {
-            const isDom = ct.fn === 'dominant';
             const isMin = ct.iv.includes(3);
             const third = isMin ? 3 : 4;
             const seventh = ct.iv.includes(11) ? 11 : 10;
-            const ext = isDom ? 14 : (ct.iv.includes(9) ? 9 : 14);
+            const ninth = ct.iv.includes(13) ? 13 : (ct.iv.includes(15) ? 15 : 14);
+            const ninthRole = ninth === 13 ? '♭9' : (ninth === 15 ? '♯9' : '9th');
             return {
                 notes: [
                     { semi: third, role: '3rd', finger: 5 },
                     { semi: seventh, role: '7th', finger: 3 },
-                    { semi: ext, role: '9th', finger: 1 },
+                    { semi: ninth, role: ninthRole, finger: 1 },
                 ],
-                bassIdx: 0,
-                tip: '<strong>Rootless A型</strong>：左手省略根音，從 3rd 開始往上疊。這是爵士酸感的來源！貝斯手負責根音，你只彈 3-7-9，聲音更成熟、不「方」。注意 M3 和 m3 的差別決定大小調性格。'
+                bassIdx: -1,
+                tip: '<strong>Rootless A型 (3-7-9)</strong>：左手省略根音，從 3rd 開始往上疊。這是現代爵士伴奏的核心聲響，配合貝斯手或自動 Bass 伴奏聽感極佳。'
+            };
+        }
+    },
+    {
+        name: 'Rootless B (7-9-3)',
+        level: '推薦',
+        recommended: true,
+        types: ['maj7', 'm7', '7', '9', '13', '7b9', 'm9', 'maj7#11'],
+        build: (root, ct) => {
+            const isMin = ct.iv.includes(3);
+            const seventh = ct.iv.includes(11) ? 11 : 10;
+            const third = (isMin ? 3 : 4) + 12;
+            const ninth = ct.iv.includes(13) ? 13 : 14;
+            const ninthRole = ninth === 13 ? '♭9' : '9th';
+            return {
+                notes: [
+                    { semi: seventh, role: '7th', finger: 5 },
+                    { semi: ninth, role: ninthRole, finger: 3 },
+                    { semi: third, role: '3rd', finger: 1 },
+                ],
+                bassIdx: -1,
+                tip: '<strong>Rootless B型 (7-9-3)</strong>：由低到高為 7th → 9th → 3rd。在 ii-V-I 進行中與 A 型交替使用，手指幾乎不用移動！'
             };
         }
     },
@@ -194,45 +235,28 @@ export const VOICINGS = [
         recommended: false,
         types: ['7b9', '7#9', '7alt'],
         build: (root, ct) => {
-            const third = 4;
-            const seventh = 10;
-            const b9 = 13;
-            const sharp9 = 15;
-            const b13 = 20;
-
-            // 根據類型選擇優先顯示的音
-            const topNote = ct.iv.includes(15) ? sharp9 : b9;
-            const midNote = ct.iv.includes(20) ? b13 : seventh;
-
+            if (ct.iv.includes(20)) {
+                // 7alt: 保留 3rd(4) 與 7th(10)，加入 ♭13(8) 與 ♯9(15)
+                return {
+                    notes: [
+                        { semi: 4, role: '3rd', finger: 5 },
+                        { semi: 8, role: '♭13', finger: 3 },
+                        { semi: 10, role: '7th', finger: 2 },
+                        { semi: 15, role: '♯9', finger: 1 },
+                    ],
+                    bassIdx: -1,
+                    tip: '<strong>Altered Voicing</strong>：保留屬七和弦的核心 3-7 三全音，並加入 ♭13 與 ♯9 製造強烈的張力與解決動力。'
+                };
+            }
+            const topNote = ct.iv.includes(15) ? 15 : 13;
             return {
                 notes: [
-                    { semi: third, role: '3rd', finger: 5 },
-                    { semi: midNote, role: midNote === 20 ? '♭13' : '7th', finger: 3 },
+                    { semi: 4, role: '3rd', finger: 5 },
+                    { semi: 10, role: '7th', finger: 2 },
                     { semi: topNote, role: topNote === 15 ? '♯9' : '♭9', finger: 1 },
                 ],
-                bassIdx: 0,
-                tip: '<strong>Altered Voicing</strong>：這是爵士樂中最具現代感的聲音。保留了和弦的核心 (3, 7)，但加入了豐富的變化音 (♭9, ♯9, ♭13)。這能讓 Dominant 和弦產生強烈的解決動力。'
-            };
-        }
-    },
-    {
-        name: 'Rootless B (Bill Evans Style)',
-        level: '推薦',
-        recommended: true,
-        types: ['maj7', 'm7', '7', '9', '13', '7b9', 'm9'],
-        build: (root, ct) => {
-            const isDom = ct.fn === 'dominant';
-            const isMin = ct.iv.includes(3);
-            const seventh = ct.iv.includes(11) ? 11 : 10;
-            const third = isMin ? 3 : 4;
-            return {
-                notes: [
-                    { semi: seventh - 12 < 0 ? seventh : seventh - 12 + 12, role: '7th', finger: 5 },
-                    { semi: third + 12, role: '3rd', finger: 2 },
-                    { semi: (isDom ? 14 : 9) + (seventh < 5 ? 0 : 0), role: isDom ? '9th' : '13th', finger: 1 },
-                ],
-                bassIdx: 0,
-                tip: '<strong>Rootless B型</strong>：從 7th 開始（比 A型低一點），3rd 在中間，擴展音在最高。Bill Evans 的標誌聲音。A型和B型互換使用可以讓聲部進行更流暢（Voice Leading）。'
+                bassIdx: -1,
+                tip: '<strong>變化屬和弦 Voicing</strong>：保留 3rd 與 7th 的同時加上 ♭9 或 ♯9，適合製造 Bebop 的緊張感並解決至主和弦。'
             };
         }
     },
@@ -240,20 +264,56 @@ export const VOICINGS = [
         name: '3+7 + Color Tone',
         level: '進階',
         recommended: false,
-        types: ['7b9', '7#9', 'm7b5', 'dim7'],
+        types: ['7b9', '7#9', 'm7b5', 'dim7', '13', 'maj7#11'],
         build: (root, ct) => {
-            const isMin = ct.iv.includes(3);
-            const third = isMin ? 3 : 4;
-            const seventh = ct.iv.includes(11) ? 11 : 10;
+            if (ct.iv.includes(6) && ct.iv.includes(3)) {
+                // m7b5 or dim7: 必須包含 m3(3) 與 ♭5(6)
+                const isDim = ct.iv.includes(9) && !ct.iv.includes(10);
+                return {
+                    notes: [
+                        { semi: 3, role: '3rd', finger: 5 },
+                        { semi: 6, role: '♭5', finger: 3 },
+                        { semi: isDim ? 9 : 10, role: isDim ? 'bb7' : '7th', finger: 1 },
+                    ],
+                    bassIdx: -1,
+                    tip: isDim
+                        ? '<strong>減七和弦核心音</strong>：由小三度堆疊的 m3 - ♭5 - bb7，對稱張力強，常用於經過和弦。'
+                        : '<strong>半減七核心音 (m7♭5)</strong>：m3 - ♭5 - 7th 完整呈現小調 ii 級的憂鬱色彩。'
+                };
+            }
+            if (ct.iv.includes(21)) {
+                // 13th: 7 - 3 - 13
+                return {
+                    notes: [
+                        { semi: 10, role: '7th', finger: 5 },
+                        { semi: 16, role: '3rd', finger: 2 },
+                        { semi: 21, role: '13th', finger: 1 },
+                    ],
+                    bassIdx: -1,
+                    tip: '<strong>13th 色彩按法</strong>：7th → 3rd → 13th，開闊明亮的屬和弦聲響。'
+                };
+            }
+            if (ct.iv.includes(11)) {
+                // maj7#11: 3 - #11 - 7 (緊湊 Lydian 聲響，跨度僅 7 半音)
+                return {
+                    notes: [
+                        { semi: 4, role: '3rd', finger: 5 },
+                        { semi: 6, role: '♯11', finger: 3 },
+                        { semi: 11, role: '7th', finger: 1 },
+                    ],
+                    bassIdx: -1,
+                    tip: '<strong>Lydian ♯11 聲響</strong>：3rd → ♯11 → 7th 帶出夢幻漂浮感，適合曲末解決和弦。'
+                };
+            }
             const ext = ct.iv.find(x => x > 11) || 13;
             return {
                 notes: [
-                    { semi: third - 12 < 0 ? third : third, role: '3rd', finger: 5 },
-                    { semi: seventh, role: '7th', finger: 3 },
-                    { semi: ext, role: ext === 13 ? '♭9' : ext === 15 ? '♯9' : '擴展音', finger: 1 },
+                    { semi: 4, role: '3rd', finger: 5 },
+                    { semi: 10, role: '7th', finger: 2 },
+                    { semi: ext, role: ext === 15 ? '♯9' : '♭9', finger: 1 },
                 ],
-                bassIdx: 0,
-                tip: '<strong>3rd + 7th + 變化音</strong>：保留 tritone（3rd 和 7th），加入 ♭9 或 ♯9 製造極大張力。這是 Bebop 最「酸」的聲音，解決到 Im7 時有強烈滿足感。'
+                bassIdx: -1,
+                tip: '<strong>3rd + 7th + 變化音</strong>：保留 tritone（3rd 和 7th），加入 ♭9 或 ♯9 製造極大張力。'
             };
         }
     },
@@ -261,20 +321,20 @@ export const VOICINGS = [
         name: 'Root Position (帶根音)',
         level: '基礎',
         recommended: false,
-        types: ['maj7', 'm7', '7', 'm7b5', 'mMaj7'],
+        types: ['maj7', 'm7', '7', 'm7b5', 'dim7', 'mMaj7'],
         build: (root, ct) => {
             const isMin = ct.iv.includes(3);
             const fifth = ct.iv.includes(7) ? 7 : 6;
-            const seventh = ct.iv.includes(11) ? 11 : 10;
+            const seventh = ct.iv.includes(11) ? 11 : (ct.iv.includes(9) && !ct.iv.includes(10) ? 9 : 10);
             return {
                 notes: [
                     { semi: 0, role: 'Root', finger: 5 },
                     { semi: isMin ? 3 : 4, role: '3rd', finger: 3 },
                     { semi: fifth, role: ct.iv.includes(6) ? '♭5' : 'P5', finger: 2 },
-                    { semi: seventh, role: '7th', finger: 1 },
+                    { semi: seventh, role: seventh === 9 ? 'bb7' : '7th', finger: 1 },
                 ],
                 bassIdx: 0,
-                tip: '<strong>根音位置</strong>：最傳統的按法，Root 在最低，往上疊 3rd-5th-7th。聲音「方正」但清晰，適合慢歌或solo時確認和弦感。獨奏時比較常用，有貝斯時改用 Rootless。'
+                tip: '<strong>根音位置</strong>：Root 在最低，往上疊 3rd-5th-7th。適合慢歌或獨奏時建立清楚的根音聽覺。'
             };
         }
     },

@@ -1,4 +1,4 @@
-import { NOTES, ni, noteAt, FLAT_TO_SHARP, SHARP_TO_FLAT_NICE } from './constants.js';
+import { NOTES, CTYPES, VOICINGS, ni, noteAt, displayNote, FLAT_TO_SHARP, SHARP_TO_FLAT_NICE } from './constants.js';
 
 export function parseChord(name) {
     if (!name) return null;
@@ -10,8 +10,8 @@ export function parseChord(name) {
     const raw = m[2] || 'maj7';
     const typeMap = {
         '': 'maj7', 'maj7': 'maj7', 'm7': 'm7', '7': '7', 'm7b5': 'm7b5',
-        'dim7': 'dim7', 'maj7#11': 'maj7#11', 'm9': 'm9', '9': '9', '7b9': '7b9', '7#9': '7#9',
-        '13': '13', 'mMaj7': 'mMaj7'
+        'dim7': 'dim7', 'maj7#11': 'maj7#11', 'm9': 'm9', '9': '9',
+        '7b9': '7b9', '7#9': '7#9', '7alt': '7alt', '13': '13', 'mMaj7': 'mMaj7'
     };
     return { root, rawRoot, type: typeMap[raw] || raw };
 }
@@ -21,6 +21,181 @@ export function formatCh(name) {
         .replace('b5', '♭5').replace('b9', '♭9').replace('#9', '♯9').replace('#11', '♯11')
         .replace(/([A-G])b/g, (m, n) => n + '♭')
         .replace(/([A-G])#/g, (m, n) => n + '♯');
+}
+
+export function transposeChord(chordStr, semitones, preferSharps = false) {
+    const p = parseChord(chordStr);
+    if (!p) return chordStr;
+    const newIdx = (ni(p.root) + semitones + 120) % 12;
+    const rawNote = NOTES[newIdx];
+    const newRoot = preferSharps ? rawNote : (
+        { 'C#': 'Db', 'D#': 'Eb', 'F#': 'Gb', 'G#': 'Ab', 'A#': 'Bb' }[rawNote] || rawNote
+    );
+    const suffix = chordStr.slice(p.rawRoot.length);
+    return newRoot + suffix;
+}
+
+export function getTransposeDelta(fromKey, toKey) {
+    const fi = ni(fromKey);
+    const ti = ni(toKey);
+    if (fi < 0 || ti < 0) return 0;
+    return (ti - fi + 12) % 12;
+}
+
+export function isSharpKey(key) {
+    return ['G', 'D', 'A', 'E', 'B', 'F#', 'C#'].includes(key);
+}
+
+/**
+ * 統一計算 Voicing 在 2 八度鍵盤 (0..23, 對應 C3..B4) 的音高與發聲位置
+ */
+export function resolveVoicing(voicing, root, ct) {
+    if (!voicing || !root || !ct) return null;
+    const rootIdx = ni(root);
+    if (rootIdx < 0) return null;
+
+    const built = voicing.build(root, ct);
+    const rawAbs = built.notes.map(n => n.semi + rootIdx);
+
+    // 嘗試平移八度讓所有音盡量落在 0..23 內，並靠近舒適左手中央 (中心點 ~ 10..14)
+    let bestShift = 0;
+    let bestScore = Infinity;
+    for (const shift of [-24, -12, 0, 12]) {
+        const shifted = rawAbs.map(s => s + shift);
+        const minS = Math.min(...shifted);
+        const maxS = Math.max(...shifted);
+        if (minS >= 0 && maxS <= 23) {
+            const center = (minS + maxS) / 2;
+            const score = Math.abs(center - 11);
+            if (score < bestScore) {
+                bestScore = score;
+                bestShift = shift;
+            }
+        }
+    }
+
+    // 若沒有完全在 0..23 內的平移（極罕見大跨度），至少確保最低音 >= 0
+    if (bestScore === Infinity) {
+        const minRaw = Math.min(...rawAbs);
+        const maxRaw = Math.max(...rawAbs);
+        if (maxRaw > 23) bestShift = -12;
+        if (minRaw + bestShift < 0) bestShift = 0;
+    }
+
+    const displayNotes = built.notes.map((n) => {
+        const keyboardSemi = n.semi + rootIdx + bestShift;
+        return {
+            ...n,
+            absSemi: n.semi + rootIdx,
+            semi: keyboardSemi,
+            pitchClass: (n.semi + rootIdx) % 12,
+            role: n.role === 'Root' ? 'R' : n.role,
+            isBass: n.role === 'Root',
+            is3th: n.role === '3rd',
+            is7th: n.role === '7th'
+        };
+    });
+
+    return {
+        displayNotes,
+        // 統一以 C3 為基準 (baseOctave=3) 的半音偏移，確保鍵盤圖示與聽覺完全一致
+        c3Offsets: displayNotes.map(n => n.semi),
+        tip: built.tip
+    };
+}
+
+/**
+ * 尋找前一個和弦到目前和弦最佳聲部導引 (Voice Leading) 的 Voicing 索引
+ */
+export function findBestVoicingIndex(prevDisplayNotes, chordStr, availableVoicings) {
+    if (!availableVoicings || availableVoicings.length === 0) return 0;
+    const p = parseChord(chordStr);
+    const ct = p ? CTYPES[p.type] : null;
+    if (!p || !ct) return 0;
+    if (!prevDisplayNotes || prevDisplayNotes.length === 0) return 0;
+
+    let bestIdx = 0;
+    let bestDist = Infinity;
+
+    availableVoicings.forEach((v, idx) => {
+        // 優先在同層級中比較；避免突然跳到帶根音或不同數量除非距離很近
+        const resolved = resolveVoicing(v, p.root, ct);
+        if (!resolved) return;
+        const currSemis = resolved.displayNotes.map(n => n.semi);
+        const prevSemis = prevDisplayNotes.map(n => n.semi);
+
+        let totalDist = 0;
+        currSemis.forEach(cs => {
+            const minD = Math.min(...prevSemis.map(ps => Math.abs(cs - ps)));
+            totalDist += minD;
+        });
+        // 平均每顆音的移動距離
+        const avgDist = totalDist / currSemis.length;
+        if (avgDist < bestDist) {
+            bestDist = avgDist;
+            bestIdx = idx;
+        }
+    });
+
+    return bestIdx;
+}
+
+/**
+ * 產生前一個和弦到目前和弦的白話手指移動提示
+ */
+export function computeVoiceLeadingHint(prevDisplayNotes, currDisplayNotes, preferSharps = false) {
+    if (!prevDisplayNotes?.length || !currDisplayNotes?.length) return '';
+
+    const prevSemis = prevDisplayNotes.map(n => n.semi);
+    const held = [];
+    const moves = [];
+
+    currDisplayNotes.forEach(curr => {
+        let nearest = prevSemis[0];
+        let minDiff = curr.semi - prevSemis[0];
+        prevSemis.forEach(ps => {
+            const d = curr.semi - ps;
+            if (Math.abs(d) < Math.abs(minDiff)) {
+                minDiff = d;
+                nearest = ps;
+            }
+        });
+
+        const currName = displayNote(curr.pitchClass, preferSharps);
+        const prevName = displayNote((nearest % 12 + 12) % 12, preferSharps);
+
+        if (minDiff === 0) {
+            held.push(currName);
+        } else if (Math.abs(minDiff) <= 2) {
+            const dir = minDiff > 0 ? '升' : '降';
+            const step = Math.abs(minDiff) === 1 ? '半音' : '全音';
+            moves.push(`${prevName} → ${currName}（${dir}${step}）`);
+        }
+    });
+
+    const parts = [];
+    if (held.length > 0) parts.push(`${held.join('、')} 保留不動`);
+    if (moves.length > 0) parts.push(moves.slice(0, 2).join('，'));
+    return parts.join('；');
+}
+
+/**
+ * 檢查目前 MIDI 按下的琴鍵是否符合目標 Voicing
+ * 預設以 Pitch Class（音名）判定，不限制八度，降低初學者找音門檻
+ */
+export function checkMidiMatch(pressedMidiNotes, targetDisplayNotes, strictOctave = false) {
+    if (!targetDisplayNotes || targetDisplayNotes.length === 0) return false;
+    if (!pressedMidiNotes || pressedMidiNotes.length === 0) return false;
+
+    if (strictOctave) {
+        // C3 = MIDI 48
+        const targetMidis = targetDisplayNotes.map(n => 48 + n.semi);
+        return targetMidis.every(m => pressedMidiNotes.includes(m));
+    }
+
+    const pressedPitchClasses = new Set(pressedMidiNotes.map(m => m % 12));
+    const targetPitchClasses = targetDisplayNotes.map(n => n.pitchClass);
+    return targetPitchClasses.every(pc => pressedPitchClasses.has(pc));
 }
 
 export function getDegreeLabel(root, key, ct) {

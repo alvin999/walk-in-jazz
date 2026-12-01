@@ -1,68 +1,111 @@
 <script>
-    import { NOTES, displayNote } from '../lib/constants.js';
+    import { pressedMidiNotes, audioInitialized, audioStatus, strictOctave } from '../lib/store.js';
+    import * as Audio from '../lib/audio-engine.js';
 
-    export let litNotes = []; // [{ semi, role, finger, isBass, is3th, is7th }]
+    export let litNotes = []; // [{ semi, pitchClass, role, finger, isBass, is3th, is7th }]
+    export let interactive = true;
+    export let large = false;
 
-    const WK_INDEX = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23]; // C D E F G A B (Oct 1 & 2)
+    const WK_INDEX = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23];
     const BK_INFO = [
-        // Octave 1
-        { semi: 1, left: 18 },  // C#
-        { semi: 3, left: 44 },  // D#
-        { semi: 6, left: 96 },  // F#
-        { semi: 8, left: 122 }, // G#
-        { semi: 10, left: 148 },// A#
-        // Octave 2 (Offset by 7 white keys = 7 * 26 = 182px)
-        { semi: 13, left: 18+182 },  // C#
-        { semi: 15, left: 44+182 },  // D#
-        { semi: 18, left: 96+182 },  // F#
-        { semi: 20, left: 122+182 }, // G#
-        { semi: 22, left: 148+182 }  // A#
+        { semi: 1, left: 18 }, { semi: 3, left: 44 }, { semi: 6, left: 96 }, { semi: 8, left: 122 }, { semi: 10, left: 148 },
+        { semi: 13, left: 18 + 182 }, { semi: 15, left: 44 + 182 }, { semi: 18, left: 96 + 182 }, { semi: 20, left: 122 + 182 }, { semi: 22, left: 148 + 182 }
     ];
 
     function getNoteInfo(semi) {
         return litNotes.find(n => n.semi === semi);
     }
+
+    // 將 MIDI note (e.g. 48..71 = C3..B4) 對應到鋼琴圖示的 0..23 與判斷對錯
+    $: targetPitchClasses = new Set(litNotes.map(n => n.pitchClass ?? (n.semi % 12)));
+    $: targetSemis = new Set(litNotes.map(n => n.semi));
+
+    function getMidiState(semi, pressed) {
+        if (!pressed || pressed.length === 0) return null;
+        // C3 = 48
+        const midiForKey = 48 + semi;
+        const pcForKey = semi % 12;
+
+        const isExactPressed = pressed.includes(midiForKey);
+        const isPcPressed = !$strictOctave && pressed.some(m => (m % 12) === pcForKey);
+
+        if (!isExactPressed && !isPcPressed) return null;
+
+        const isCorrect = $strictOctave ? targetSemis.has(semi) : targetPitchClasses.has(pcForKey);
+        return isCorrect ? 'hit' : 'miss';
+    }
+
+    async function handleKeyClick(semi, e) {
+        if (!interactive) return;
+        e.stopPropagation();
+        if (!$audioInitialized) {
+            audioStatus.set('🎹 載入鋼琴音色...');
+            await Audio.initAudio(() => {
+                audioInitialized.set(true);
+                audioStatus.set('');
+                Audio.playSingleKey(semi);
+            });
+        } else {
+            Audio.playSingleKey(semi);
+        }
+    }
 </script>
 
-<div class="piano-container">
+<div class="piano-container" class:large>
     <div class="piano-diagram">
-    <!-- White Keys -->
-    {#each WK_INDEX as semi, i}
-        {@const note = getNoteInfo(semi)}
-        <div 
-            class="wk" 
-            style="left: {i * 26}px"
-            class:lit={!!note}
-            class:bass={note?.isBass}
-            class:is-3th={note?.is3th}
-            class:is-7th={note?.is7th}
-        >
-            {#if note}
-                <div class="key-label" class:is-3th={note.is3th} class:is-7th={note.is7th}>
-                    {note.role || ''}
-                </div>
-            {/if}
-        </div>
-    {/each}
+        {#each WK_INDEX as semi, i}
+            {@const note = getNoteInfo(semi)}
+            {@const midiState = getMidiState(semi, $pressedMidiNotes)}
+            <button
+                type="button"
+                class="wk"
+                style="left: {i * 26}px"
+                class:lit={!!note}
+                class:bass={note?.isBass}
+                class:is-3th={note?.is3th}
+                class:is-7th={note?.is7th}
+                class:midi-hit={midiState === 'hit'}
+                class:midi-miss={midiState === 'miss'}
+                on:click={(e) => handleKeyClick(semi, e)}
+                aria-label="Piano key {semi}"
+            >
+                {#if note}
+                    <div class="key-label" class:is-3th={note.is3th} class:is-7th={note.is7th}>
+                        {note.role || ''}
+                    </div>
+                {/if}
+                {#if midiState}
+                    <div class="midi-dot" class:hit={midiState === 'hit'} class:miss={midiState === 'miss'}></div>
+                {/if}
+            </button>
+        {/each}
 
-    <!-- Black Keys -->
-    {#each BK_INFO as bk}
-        {@const note = getNoteInfo(bk.semi)}
-        <div 
-            class="bk" 
-            style="left: {bk.left}px"
-            class:lit={!!note}
-            class:bass={note?.isBass}
-            class:is-3th={note?.is3th}
-            class:is-7th={note?.is7th}
-        >
-            {#if note}
-                <div class="key-label type-bk" class:is-3th={note.is3th} class:is-7th={note.is7th}>
-                    {note.role || ''}
-                </div>
-            {/if}
-        </div>
-    {/each}
+        {#each BK_INFO as bk}
+            {@const note = getNoteInfo(bk.semi)}
+            {@const midiState = getMidiState(bk.semi, $pressedMidiNotes)}
+            <button
+                type="button"
+                class="bk"
+                style="left: {bk.left}px"
+                class:lit={!!note}
+                class:bass={note?.isBass}
+                class:is-3th={note?.is3th}
+                class:is-7th={note?.is7th}
+                class:midi-hit={midiState === 'hit'}
+                class:midi-miss={midiState === 'miss'}
+                on:click={(e) => handleKeyClick(bk.semi, e)}
+                aria-label="Piano black key {bk.semi}"
+            >
+                {#if note}
+                    <div class="key-label type-bk" class:is-3th={note.is3th} class:is-7th={note.is7th}>
+                        {note.role || ''}
+                    </div>
+                {/if}
+                {#if midiState}
+                    <div class="midi-dot" class:hit={midiState === 'hit'} class:miss={midiState === 'miss'}></div>
+                {/if}
+            </button>
+        {/each}
     </div>
 </div>
 
@@ -70,49 +113,69 @@
     .piano-container {
         width: 100%;
         overflow-x: auto;
-        padding-bottom: 8px; /* For scrollbar space */
+        padding-bottom: 6px;
         scrollbar-width: thin;
         scrollbar-color: var(--border) transparent;
     }
 
-    .piano-container::-webkit-scrollbar {
-        height: 4px;
+    .piano-container.large {
+        display: flex;
+        justify-content: center;
+        padding: 8px 0 14px;
     }
-    .piano-container::-webkit-scrollbar-thumb {
-        background: var(--border);
-        border-radius: 4px;
+
+    .piano-container.large .piano-diagram {
+        transform: scale(1.28);
+        transform-origin: top center;
+        margin-bottom: 24px;
+    }
+
+    @media (max-width: 520px) {
+        .piano-container.large .piano-diagram {
+            transform: scale(1.0);
+            margin-bottom: 0;
+        }
     }
 
     .piano-diagram {
         position: relative;
-        height: 80px;
-        width: 364px; /* 14 * 26px */
+        height: 84px;
+        width: 364px;
         flex-shrink: 0;
     }
 
-    /* White keys: C D E F G A B = 7 keys, each 26px wide */
+    .wk, .bk {
+        padding: 0;
+        cursor: pointer;
+        appearance: none;
+    }
+
     .wk {
         position: absolute;
         top: 0;
         width: 26px;
-        height: 80px;
+        height: 84px;
         background: #ddd8cc;
         border: 1px solid #999;
         border-radius: 0 0 4px 4px;
-        transition: background 0.2s;
+        transition: background 0.15s, box-shadow 0.15s;
     }
+
+    .wk:active { background: #c5bfb0; }
 
     .bk {
         position: absolute;
         top: 0;
         width: 16px;
-        height: 50px;
+        height: 52px;
         background: #1a1410;
         border: 1px solid #333;
         border-radius: 0 0 3px 3px;
-        z-index: 10; /* 提高黑鍵層級，確保高過所有白鍵 */
-        transition: background 0.2s;
+        z-index: 10;
+        transition: background 0.15s, box-shadow 0.15s;
     }
+
+    .bk:active { background: #332a22; }
 
     .wk.lit {
         background: var(--gold-light) !important;
@@ -127,20 +190,38 @@
     .wk.bass, .bk.bass {
         border-color: var(--gold) !important;
         box-shadow: inset 0 0 0 2px var(--gold);
-        /* 移除這裡的 z-index，改為依據 wk/bk 本身的層級 */
     }
 
-    /* 3th - Steal Blue */
     .wk.lit.is-3th, .bk.lit.is-3th {
         background: var(--blue) !important;
         border-color: #3e5a72 !important;
     }
 
-    /* 7th - Forest Green */
     .wk.lit.is-7th, .bk.lit.is-7th {
         background: var(--green) !important;
         border-color: #4b6a5a !important;
     }
+
+    .wk.midi-hit, .bk.midi-hit {
+        box-shadow: inset 0 0 0 3px #4ade80, 0 0 10px rgba(74, 222, 128, 0.7) !important;
+    }
+
+    .wk.midi-miss, .bk.midi-miss {
+        box-shadow: inset 0 0 0 3px #f87171, 0 0 10px rgba(248, 113, 113, 0.7) !important;
+    }
+
+    .midi-dot {
+        position: absolute;
+        top: 6px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        pointer-events: none;
+    }
+    .midi-dot.hit { background: #22c55e; border: 1px solid #fff; }
+    .midi-dot.miss { background: #ef4444; border: 1px solid #fff; }
 
     .key-label {
         position: absolute;
@@ -162,7 +243,7 @@
     }
 
     .key-label.type-bk {
-        bottom: 12px;
+        bottom: 10px;
         width: 14px;
         height: 14px;
         font-size: 8px;

@@ -1,11 +1,13 @@
 <script>
-    import { currentSong, currentKey, currentChordIdx } from '../lib/store.js';
-    import { CTYPES } from '../lib/constants.js';
-    import { parseChord, tritoneSub, getBackCycle } from '../lib/music-theory.js';
+    import { activeChords, currentChordIdx, currentKey } from '../lib/store.js';
+    import { CTYPES, INTERVAL_NAMES, noteAt } from '../lib/constants.js';
+    import { parseChord, tritoneSub, getBackCycle, isDom, isSharpKey } from '../lib/music-theory.js';
 
-    $: chordStr = $currentSong?.chords[$currentChordIdx] || null;
+    $: chordStr = $activeChords[$currentChordIdx] || null;
     $: chordData = parseChord(chordStr);
     $: ct = chordData ? CTYPES[chordData.type] : null;
+    $: preferSharps = isSharpKey($currentKey);
+    $: canTritone = chordData ? isDom(chordData.type) : false;
 
     let reharmType = 'tritone';
     let rhythmType = 'swing';
@@ -15,21 +17,27 @@
         bossa: { name: 'Bossa Nova', pattern: '<span class="beat-strong">1</span> . <span class="beat-off">&</span> 2 . <span class="beat-strong">3</span> . <span class="beat-off">&</span> 4 .<br>經典的同步切分節奏。' },
         ballad: { name: 'Ballad', pattern: '<span class="beat-strong">1</span> . . . <span class="beat-strong">3</span> . . . <br>穩定的四分音符鋪底。' }
     };
+
+    function formatToneChip(root, semi) {
+        const ivName = INTERVAL_NAMES[semi] || `+${semi}`;
+        const noteName = noteAt(root, semi, preferSharps);
+        return `${ivName} (${noteName})`;
+    }
 </script>
 
 <div class="theory-panel">
     <!-- Scale -->
     <div class="sec">
         <div class="sec-title">音階 & 色彩音</div>
-        {#if ct}
+        {#if ct && chordData}
             <div class="scale-info">
-                <div class="scale-name">{ct.scale}</div>
+                <div class="scale-name">{chordData.rawRoot.replace('#', '♯').replace('b', '♭')} {ct.scale}</div>
                 <div class="avoid-note-row">
                     {#each (ct.color || []) as c}
-                        <span class="avoid-note avoid-color">Color: {c}</span>
+                        <span class="avoid-note avoid-color">Color: {formatToneChip(chordData.root, c)}</span>
                     {/each}
                     {#each (ct.avoid || []) as a}
-                        <span class="avoid-note avoid-avoid">Avoid: {a}</span>
+                        <span class="avoid-note avoid-avoid">Avoid: {formatToneChip(chordData.root, a)}</span>
                     {/each}
                 </div>
             </div>
@@ -45,20 +53,24 @@
             <button class="toggle-btn" class:on={reharmType === 'tritone'} on:click={() => reharmType = 'tritone'}>三全音代理</button>
             <button class="toggle-btn" class:on={reharmType === 'backcycle'} on:click={() => reharmType = 'backcycle'}>Back Cycle</button>
         </div>
-        {#if chordStr}
+        {#if chordStr && chordData}
             <div class="reharm-box">
                 {#if reharmType === 'tritone'}
-                    <div class="reharm-row">
-                        <span class="reharm-label">Tritone Sub:</span>
-                        <span class="reharm-new">{tritoneSub(chordStr)}</span>
-                    </div>
-                    <p class="reharm-why">將 Dominant 7th 替換為三全音外的屬和弦，兩者共享相同的 3rd 與 7th。</p>
+                    {#if canTritone}
+                        <div class="reharm-row">
+                            <span class="reharm-label">Tritone Sub:</span>
+                            <span class="reharm-new">{tritoneSub(chordStr)}</span>
+                        </div>
+                        <p class="reharm-why">將屬七和弦替換為距離三全音（6 半音）的屬和弦，兩者共享相同的 3rd 與 7th。</p>
+                    {:else}
+                        <p class="reharm-why">目前為 <strong>{chordData.type}</strong>，三全音代理主要用於屬七和弦（V7）。可點「Back Cycle」查看前置 ii-V。</p>
+                    {/if}
                 {:else}
                     <div class="reharm-row">
                         <span class="reharm-label">ii-V 擴展:</span>
                         <span class="reharm-new">{getBackCycle(chordData.root)}</span>
                     </div>
-                    <p class="reharm-why">在解決到目標和弦前，插入其對應的 ii-V 進行，增加聲部導引的豐富度。</p>
+                    <p class="reharm-why">在進入目標和弦前，先插入一組導向它的 ii-V 進行，增加聲部流動感。</p>
                 {/if}
             </div>
         {:else}
@@ -85,7 +97,7 @@
         <div class="practice-tip">
             {#if chordData}
                 <strong>{chordData.type}</strong> 練習策略：<br>
-                嘗試在進入此和弦前使用 1/2 拍的低音趨近音 (Chromatic Approach)。
+                先只彈 3rd 與 7th（Guide Tones）確認聲響，再逐步加入 9th 或 13th 色彩音。
             {:else}
                 維持良好的 Voice Leading 是爵士伴奏的核心。
             {/if}
@@ -106,8 +118,8 @@
     }
 
     .scale-name { font-family: 'DM Mono', monospace; color: var(--gold); font-size: 16px; margin-bottom: 8px; }
-    .avoid-note-row { display: flex; gap: 4px; flex-wrap: wrap; }
-    .avoid-note { font-size: 10px; padding: 2px 6px; border-radius: 2px; border: 1px solid; }
+    .avoid-note-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .avoid-note { font-size: 11px; padding: 3px 8px; border-radius: 2px; border: 1px solid; }
     .avoid-color { color: var(--gold); background: rgba(201,168,76,0.1); border-color: rgba(201,168,76,0.3); }
     .avoid-avoid { color: var(--red); background: rgba(224,90,90,0.1); border-color: rgba(224,90,90,0.3); }
 
