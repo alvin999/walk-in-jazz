@@ -150,14 +150,26 @@
             自動順指
         </button>
 
-        <button
-            class="chip-btn mode-switch"
-            class:active={$practiceMode === 'theory'}
-            on:click={() => practiceMode.update(m => m === 'focus' ? 'theory' : 'focus')}
-            title="切換專注練琴模式或完整樂理模式"
-        >
-            {$practiceMode === 'focus' ? '專注模式' : '完整樂理'}
-        </button>
+        <div class="mode-segmented" role="group" aria-label="練習模式切換">
+            <button
+                type="button"
+                class="seg-btn"
+                class:active={$practiceMode === 'focus'}
+                on:click={() => practiceMode.set('focus')}
+                title="精簡版面，專注練習左手和弦"
+            >
+                和弦模式
+            </button>
+            <button
+                type="button"
+                class="seg-btn"
+                class:active={$practiceMode === 'theory'}
+                on:click={() => practiceMode.set('theory')}
+                title="展開三欄：含建議音階鍵盤與進階樂理"
+            >
+                完整樂理
+            </button>
+        </div>
     </div>
 
     {#if $audioStatus || $midiError}
@@ -228,14 +240,28 @@
         opacity: 0.65;
     }
 
-    .chip-btn.mode-switch {
-        border-color: var(--blue);
-        color: var(--text-mid);
+    .mode-segmented {
+        display: inline-flex;
+        border: 1px solid var(--blue);
+        border-radius: 4px;
+        overflow: hidden;
     }
-    .chip-btn.mode-switch.active {
-        background: rgba(90, 125, 154, 0.2);
-        color: #9dc3e2;
-        border-color: var(--blue);
+    .seg-btn {
+        font-family: 'DM Mono', monospace;
+        font-size: 12px;
+        padding: 6px 10px;
+        min-height: 32px;
+        border: none;
+        background: var(--surface2);
+        color: var(--text-dim);
+        cursor: pointer;
+        transition: all 0.15s;
+        touch-action: manipulation;
+    }
+    .seg-btn.active {
+        background: rgba(90, 125, 154, 0.28);
+        color: #cbe4f9;
+        font-weight: bold;
     }
 
     .beats { display: flex; gap: 6px; padding: 0 4px; }

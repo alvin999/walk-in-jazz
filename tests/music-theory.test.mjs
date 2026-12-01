@@ -7,7 +7,9 @@ import {
     transposeChord,
     checkMidiMatch,
     computeVoiceLeadingHint,
-    findBestVoicingIndex
+    findBestVoicingIndex,
+    getRecommendedScales,
+    resolveScaleNotes
 } from '../src/lib/music-theory.js';
 
 test('All 12 keys x 13 chord types x available voicings resolve cleanly within 0..23', () => {
@@ -67,4 +69,20 @@ test('MIDI Wait Mode matching and Voice Leading hints', () => {
     const availG7 = VOICINGS.filter(v => v.types.includes('7'));
     const bestIdx = findBestVoicingIndex(dm7.displayNotes, 'G7', availG7);
     assert.ok(bestIdx >= 0 && bestIdx < availG7.length);
+});
+
+test('All chord types have recommended scales resolving cleanly within 0..23', () => {
+    for (const root of NOTES) {
+        for (const [type, ct] of Object.entries(CTYPES)) {
+            const scales = getRecommendedScales(type);
+            assert.ok(scales.length >= 1, `Missing recommended scale for ${type}`);
+            for (const sc of scales) {
+                const res = resolveScaleNotes(root, sc.name, ct, false);
+                assert.ok(res && res.displayNotes.length >= 6, `Invalid scale ${sc.name} for ${root}${type}`);
+                for (const n of res.displayNotes) {
+                    assert.ok(n.semi >= 0 && n.semi <= 23, `Scale note out of range: ${root} ${sc.name} semi=${n.semi}`);
+                }
+            }
+        }
+    }
 });

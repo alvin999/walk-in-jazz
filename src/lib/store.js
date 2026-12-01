@@ -12,6 +12,7 @@ export const bpm = writable(defaultSong.bpm || 80);
 
 export const currentBeat = writable(-1);
 export const selectedVoicingIdx = writable(0); // 0 = Guide Tones (3rd + 7th)
+export const selectedScaleIdx = writable(0); // 0 = 主推薦音階
 export const audioStatus = writable('');
 export const audioInitialized = writable(false);
 

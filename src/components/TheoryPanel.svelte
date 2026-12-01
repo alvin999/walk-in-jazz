@@ -1,13 +1,19 @@
 <script>
-    import { activeChords, currentChordIdx, currentKey } from '../lib/store.js';
+    import { activeChords, currentChordIdx, currentKey, selectedScaleIdx, audioInitialized, audioStatus } from '../lib/store.js';
     import { CTYPES, INTERVAL_NAMES, noteAt } from '../lib/constants.js';
-    import { parseChord, tritoneSub, getBackCycle, isDom, isSharpKey } from '../lib/music-theory.js';
+    import { parseChord, tritoneSub, getBackCycle, isDom, isSharpKey, getRecommendedScales, resolveScaleNotes } from '../lib/music-theory.js';
+    import * as Audio from '../lib/audio-engine.js';
 
     $: chordStr = $activeChords[$currentChordIdx] || null;
     $: chordData = parseChord(chordStr);
     $: ct = chordData ? CTYPES[chordData.type] : null;
     $: preferSharps = isSharpKey($currentKey);
     $: canTritone = chordData ? isDom(chordData.type) : false;
+
+    $: recommendedScales = chordData ? getRecommendedScales(chordData.type) : [];
+    $: activeScaleIdx = ($selectedScaleIdx >= 0 && $selectedScaleIdx < recommendedScales.length) ? $selectedScaleIdx : 0;
+    $: activeScale = recommendedScales[activeScaleIdx] || null;
+    $: resolvedScale = (chordData && activeScale) ? resolveScaleNotes(chordData.root, activeScale.name, ct, preferSharps) : null;
 
     let reharmType = 'tritone';
     let rhythmType = 'swing';
@@ -23,23 +29,72 @@
         const noteName = noteAt(root, semi, preferSharps);
         return `${ivName} (${noteName})`;
     }
+
+    async function ensureAudio() {
+        if (!$audioInitialized) {
+            audioStatus.set('🎹 載入鋼琴音色...');
+            await Audio.initAudio(() => {
+                audioInitialized.set(true);
+                audioStatus.set('');
+            });
+        }
+    }
+
+    async function selectScale(idx) {
+        selectedScaleIdx.set(idx);
+        const s = recommendedScales[idx];
+        if (s && chordData) {
+            const res = resolveScaleNotes(chordData.root, s.name, ct, preferSharps);
+            if (res) {
+                await ensureAudio();
+                Audio.playScale(res.c3Offsets);
+            }
+        }
+    }
+
+    async function handlePlayScale() {
+        if (!resolvedScale) return;
+        await ensureAudio();
+        Audio.playScale(resolvedScale.c3Offsets);
+    }
 </script>
 
 <div class="theory-panel">
-    <!-- Scale -->
+    <!-- Recommended Scales -->
     <div class="sec">
-        <div class="sec-title">音階 & 色彩音</div>
-        {#if ct && chordData}
-            <div class="scale-info">
-                <div class="scale-name">{chordData.rawRoot.replace('#', '♯').replace('b', '♭')} {ct.scale}</div>
-                <div class="avoid-note-row">
-                    {#each (ct.color || []) as c}
-                        <span class="avoid-note avoid-color">Color: {formatToneChip(chordData.root, c)}</span>
-                    {/each}
-                    {#each (ct.avoid || []) as a}
-                        <span class="avoid-note avoid-avoid">Avoid: {formatToneChip(chordData.root, a)}</span>
-                    {/each}
+        <div class="sec-title">推薦音階（點擊於音階鍵盤顯示）</div>
+        {#if ct && chordData && recommendedScales.length > 0}
+            <div class="scale-pills">
+                {#each recommendedScales as sc, i}
+                    <button
+                        type="button"
+                        class="toggle-btn"
+                        class:on={activeScaleIdx === i}
+                        on:click={() => selectScale(i)}
+                    >
+                        {sc.primary ? '★ ' : ''}{sc.name}
+                    </button>
+                {/each}
+            </div>
+
+            {#if resolvedScale}
+                <div class="scale-box">
+                    <div class="scale-head">
+                        <div class="scale-name">{chordData.rawRoot.replace('#', '♯').replace('b', '♭')} {resolvedScale.scaleName}</div>
+                        <button type="button" class="play-scale-btn" on:click={handlePlayScale}>🎵 試聽音階</button>
+                    </div>
+                    <div class="scale-notes-line">{resolvedScale.noteNames.join(' · ')}</div>
+                    <p class="scale-desc">{resolvedScale.desc}</p>
                 </div>
+            {/if}
+
+            <div class="avoid-note-row">
+                {#each (ct.color || []) as c}
+                    <span class="avoid-note avoid-color">Color: {formatToneChip(chordData.root, c)}</span>
+                {/each}
+                {#each (ct.avoid || []) as a}
+                    <span class="avoid-note avoid-avoid">Avoid: {formatToneChip(chordData.root, a)}</span>
+                {/each}
             </div>
         {:else}
             <div class="empty-msg">選一個和弦後顯示</div>
@@ -97,7 +152,7 @@
         <div class="practice-tip">
             {#if chordData}
                 <strong>{chordData.type}</strong> 練習策略：<br>
-                先只彈 3rd 與 7th（Guide Tones）確認聲響，再逐步加入 9th 或 13th 色彩音。
+                左手按穩 3rd 與 7th（和弦鍵盤），右手沿著上方音階鍵盤（音階鍵盤）即興句子。
             {:else}
                 維持良好的 Voice Leading 是爵士伴奏的核心。
             {/if}
@@ -109,7 +164,7 @@
     .sec { margin-bottom: 24px; }
     .sec-title {
         font-size: var(--font-xs);
-        letter-spacing: 3px;
+        letter-spacing: 2px;
         text-transform: uppercase;
         color: var(--text-dim);
         margin-bottom: 12px;
@@ -117,7 +172,30 @@
         border-bottom: 1px solid var(--border);
     }
 
-    .scale-name { font-family: 'DM Mono', monospace; color: var(--gold); font-size: 16px; margin-bottom: 8px; }
+    .scale-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .scale-box {
+        background: rgba(255,255,255,0.03);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+    }
+    .scale-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .scale-name { font-family: 'DM Mono', monospace; color: var(--gold); font-size: 15px; font-weight: bold; }
+    .play-scale-btn {
+        font-family: 'DM Mono', monospace;
+        font-size: 11px;
+        padding: 3px 8px;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        color: var(--text-mid);
+        border-radius: 3px;
+        cursor: pointer;
+    }
+    .play-scale-btn:hover { border-color: var(--gold); color: var(--gold); }
+    .scale-notes-line { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--text); margin-bottom: 6px; }
+    .scale-desc { font-size: 12px; color: var(--text-dim); line-height: 1.5; }
+
     .avoid-note-row { display: flex; gap: 6px; flex-wrap: wrap; }
     .avoid-note { font-size: 11px; padding: 3px 8px; border-radius: 2px; border: 1px solid; }
     .avoid-color { color: var(--gold); background: rgba(201,168,76,0.1); border-color: rgba(201,168,76,0.3); }

@@ -1,5 +1,5 @@
 import { Note, Interval } from 'tonal';
-import { NOTES, CTYPES, VOICINGS, ni, noteAt, displayNote, FLAT_TO_SHARP, SHARP_TO_FLAT_NICE } from './constants.js';
+import { NOTES, CTYPES, VOICINGS, SCALES, CHORD_RECOMMENDED_SCALES, ni, noteAt, displayNote, FLAT_TO_SHARP, SHARP_TO_FLAT_NICE } from './constants.js';
 
 export function parseChord(name) {
     if (!name) return null;
@@ -254,4 +254,59 @@ export function getBackCycle2(root) {
     const v2Root = NOTES[(ri + 2) % 12];
     const ii2Root = NOTES[(ri + 9) % 12];
     return `${SHARP_TO_FLAT_NICE[ii2Root] || ii2Root}m7 → ${SHARP_TO_FLAT_NICE[v2Root] || v2Root}7`;
+}
+
+export function getRecommendedScales(chordType) {
+    const names = CHORD_RECOMMENDED_SCALES[chordType] || [CTYPES[chordType]?.scale].filter(Boolean);
+    return names.map((name, idx) => ({
+        name,
+        primary: idx === 0,
+        ...(SCALES[name] || { iv: [0, 2, 4, 5, 7, 9, 11], desc: '' })
+    }));
+}
+
+/**
+ * 計算建議音階在 2 八度鍵盤 (0..23, C3..B4) 上的顯示資料與試聽音高
+ */
+export function resolveScaleNotes(root, scaleName, ct, preferSharps = false) {
+    const scaleDef = SCALES[scaleName];
+    const rootIdx = ni(root);
+    if (!scaleDef || rootIdx < 0) return null;
+
+    const thirdIv = ct?.iv?.includes(4) ? 4 : (ct?.iv?.includes(3) ? 3 : null);
+    const seventhIv = ct?.iv?.includes(11) ? 11 : (ct?.iv?.includes(10) ? 10 : (ct?.iv?.includes(9) && !ct?.iv?.includes(10) ? 9 : null));
+    const avoidSet = new Set(ct?.avoid || []);
+
+    const ivWithOctave = [...scaleDef.iv, 12];
+    const displayNotes = ivWithOctave.map(iv => {
+        const semi = rootIdx + iv;
+        const pc = semi % 12;
+        const noteName = displayNote(pc, preferSharps);
+        const modIv = iv % 12;
+        const isRoot = modIv === 0;
+        const is3th = thirdIv !== null && modIv === thirdIv;
+        const is7th = seventhIv !== null && modIv === seventhIv;
+        const isAvoid = avoidSet.has(modIv);
+
+        return {
+            semi,
+            pitchClass: pc,
+            role: isRoot ? 'R' : noteName,
+            noteName,
+            isBass: isRoot,
+            is3th,
+            is7th,
+            isAvoid
+        };
+    });
+
+    const noteNames = scaleDef.iv.map(iv => displayNote((rootIdx + iv) % 12, preferSharps));
+
+    return {
+        scaleName,
+        desc: scaleDef.desc,
+        noteNames,
+        displayNotes,
+        c3Offsets: displayNotes.map(n => n.semi)
+    };
 }

@@ -90,6 +90,16 @@ export function playSingleKey(c3Offset) {
     sampler.triggerAttackRelease(note, '4n', Tone.now(), 0.85);
 }
 
+export function playScale(c3Offsets) {
+    if (!sampler || !isLoaded || !c3Offsets?.length) return;
+    const now = Tone.now();
+    c3Offsets.forEach((offset, idx) => {
+        const note = Tone.Frequency('C4').transpose(offset).toNote();
+        const isLast = idx === c3Offsets.length - 1;
+        sampler.triggerAttackRelease(note, isLast ? '2n' : '8n', now + idx * 0.16, 0.8);
+    });
+}
+
 export function playMetronomeClick(isDownbeat = false) {
     if (!metroSynth) return;
     const freq = isDownbeat ? 1046.5 : 783.99; // C6 on beat 1, G5 on beats 2-4

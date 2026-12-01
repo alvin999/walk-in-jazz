@@ -51,6 +51,38 @@ export const INTERVAL_NAMES = {
     13: '♭9', 14: 'M9', 15: '♯9', 17: '11', 18: '♯11', 20: '♭13', 21: 'M13'
 };
 
+// 爵士音階半音定義 (從根音 0 起算)
+export const SCALES = {
+    'Ionian':           { iv: [0, 2, 4, 5, 7, 9, 11], desc: '大調自然音階，注意 4 音 (P4) 作為經過音即可' },
+    'Lydian':           { iv: [0, 2, 4, 6, 7, 9, 11], desc: '將 4 音升半音成 ♯11，消除 Avoid Note，極具爵士夢幻感' },
+    'Dorian':           { iv: [0, 2, 3, 5, 7, 9, 10], desc: '小七和弦首選音階，大六度 (M6) 帶來明亮律動感' },
+    'Minor Pentatonic': { iv: [0, 3, 5, 7, 10],     desc: '五聲音階，沒有半音衝突，初學即興最安全好聽' },
+    'Blues':            { iv: [0, 3, 5, 6, 7, 10],    desc: '加入 ♭5 藍調音，製造經典爵士與藍調味道' },
+    'Mixolydian':       { iv: [0, 2, 4, 5, 7, 9, 10], desc: '屬七和弦標準音階，3 音與 ♭7 音構成強烈解決張力' },
+    'Locrian ♮2':       { iv: [0, 2, 3, 5, 6, 8, 10], desc: '半減七 (m7♭5) 常用音階，大二度 (♮2) 比傳統 Locrian 更順耳' },
+    'Whole-Half Dim':   { iv: [0, 2, 3, 5, 6, 8, 9, 11], desc: '全半減音階，適合減七和弦 (dim7) 製造對稱色彩' },
+    'HW Diminished':    { iv: [0, 1, 3, 4, 6, 7, 9, 10], desc: '半全減音階，適合 7♭9 與 7♯9 屬和弦' },
+    'Altered Scale':    { iv: [0, 1, 3, 4, 6, 8, 10], desc: '包含 ♭9、♯9、♯11、♭13 的終極變化屬音階' },
+    'Mel. Minor':       { iv: [0, 2, 3, 5, 7, 9, 11], desc: '爵士旋律小音階，適合小大七 (mMaj7) 神秘聲響' },
+};
+
+// 每個和弦類型對應的推薦音階清單（第一個為主推薦）
+export const CHORD_RECOMMENDED_SCALES = {
+    'maj7':    ['Ionian', 'Lydian'],
+    'm7':      ['Dorian', 'Minor Pentatonic', 'Blues'],
+    '7':       ['Mixolydian', 'Blues', 'Lydian'],
+    'm7b5':    ['Locrian ♮2', 'Blues'],
+    'dim7':    ['Whole-Half Dim'],
+    'maj7#11': ['Lydian'],
+    'm9':      ['Dorian', 'Minor Pentatonic'],
+    '9':       ['Mixolydian', 'Blues'],
+    '7b9':     ['HW Diminished', 'Altered Scale'],
+    '7#9':     ['HW Diminished', 'Blues', 'Altered Scale'],
+    '7alt':    ['Altered Scale', 'HW Diminished'],
+    '13':      ['Mixolydian', 'Blues'],
+    'mMaj7':   ['Mel. Minor'],
+};
+
 // Songs database
 export const SONGS = {
     bebop: [

@@ -2,9 +2,10 @@
     import { pressedMidiNotes, audioInitialized, audioStatus, strictOctave } from '../lib/store.js';
     import * as Audio from '../lib/audio-engine.js';
 
-    export let litNotes = []; // [{ semi, pitchClass, role, finger, isBass, is3th, is7th }]
+    export let litNotes = []; // [{ semi, pitchClass, role, finger, isBass, is3th, is7th, isAvoid }]
     export let interactive = true;
     export let large = false;
+    export let baseOctave = 3; // 3 = C3..B4 (左手和弦), 4 = C4..B5 (右手音階)
 
     const WK_INDEX = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23];
     const BK_INFO = [
@@ -35,6 +36,10 @@
         return isCorrect ? 'hit' : 'miss';
     }
 
+    function playOffset(semi) {
+        Audio.playSingleKey(semi + (baseOctave - 3) * 12);
+    }
+
     async function handleKeyClick(semi, e) {
         if (!interactive) return;
         e.stopPropagation();
@@ -43,10 +48,10 @@
             await Audio.initAudio(() => {
                 audioInitialized.set(true);
                 audioStatus.set('');
-                Audio.playSingleKey(semi);
+                playOffset(semi);
             });
         } else {
-            Audio.playSingleKey(semi);
+            playOffset(semi);
         }
     }
 </script>
@@ -64,6 +69,7 @@
                 class:bass={note?.isBass}
                 class:is-3th={note?.is3th}
                 class:is-7th={note?.is7th}
+                class:is-avoid={note?.isAvoid}
                 class:midi-hit={midiState === 'hit'}
                 class:midi-miss={midiState === 'miss'}
                 on:click={(e) => handleKeyClick(semi, e)}
@@ -91,6 +97,7 @@
                 class:bass={note?.isBass}
                 class:is-3th={note?.is3th}
                 class:is-7th={note?.is7th}
+                class:is-avoid={note?.isAvoid}
                 class:midi-hit={midiState === 'hit'}
                 class:midi-miss={midiState === 'miss'}
                 on:click={(e) => handleKeyClick(bk.semi, e)}
@@ -200,6 +207,11 @@
     .wk.lit.is-7th, .bk.lit.is-7th {
         background: var(--green) !important;
         border-color: #4b6a5a !important;
+    }
+
+    .wk.lit.is-avoid, .bk.lit.is-avoid {
+        background: rgba(224, 90, 90, 0.35) !important;
+        border-color: var(--red) !important;
     }
 
     .wk.midi-hit, .bk.midi-hit {

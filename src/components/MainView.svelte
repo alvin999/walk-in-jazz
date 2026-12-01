@@ -1,13 +1,14 @@
 <script>
     import {
-        currentSong, currentKey, currentChordIdx, selectedVoicingIdx,
+        currentSong, currentKey, currentChordIdx, selectedVoicingIdx, selectedScaleIdx,
         activeChords, practiceMode, bassAccompaniment, autoVoiceLeading,
         audioInitialized, audioStatus, midiConnected, waitMode, midiMatchSuccess
     } from '../lib/store.js';
     import { CTYPES, INTERVAL_NAMES, VOICINGS, displayNote } from '../lib/constants.js';
     import {
         parseChord, formatCh, getDegreeLabel, resolveVoicing,
-        computeVoiceLeadingHint, findBestVoicingIndex, isSharpKey
+        computeVoiceLeadingHint, findBestVoicingIndex, isSharpKey,
+        getRecommendedScales, resolveScaleNotes
     } from '../lib/music-theory.js';
     import Piano from './Piano.svelte';
     import PracticeBanner from './PracticeBanner.svelte';
@@ -29,6 +30,11 @@
     $: activeVoicingIdx = ($selectedVoicingIdx >= 0 && $selectedVoicingIdx < availableVoicings.length) ? $selectedVoicingIdx : 0;
     $: activeVoicing = availableVoicings[activeVoicingIdx] || null;
     $: activeResolved = (activeVoicing && chordData && ct) ? resolveVoicing(activeVoicing, chordData.root, ct) : null;
+
+    $: recommendedScales = chordData ? getRecommendedScales(chordData.type) : [];
+    $: activeScaleIdx = ($selectedScaleIdx >= 0 && $selectedScaleIdx < recommendedScales.length) ? $selectedScaleIdx : 0;
+    $: activeScale = recommendedScales[activeScaleIdx] || null;
+    $: resolvedScale = (chordData && activeScale) ? resolveScaleNotes(chordData.root, activeScale.name, ct, preferSharps) : null;
 
     // 計算上一個和弦到當前和弦的順指提示
     $: prevResolved = (() => {
@@ -80,6 +86,24 @@
     async function handleVoicingSelect(idx, resolved) {
         selectedVoicingIdx.set(idx);
         await playVoicing(resolved, false);
+    }
+
+    async function handleScaleSelect(idx) {
+        selectedScaleIdx.set(idx);
+        const sc = recommendedScales[idx];
+        if (sc && chordData) {
+            const res = resolveScaleNotes(chordData.root, sc.name, ct, preferSharps);
+            if (res) {
+                await ensureAudio();
+                Audio.playScale(res.c3Offsets);
+            }
+        }
+    }
+
+    async function handlePlayCurrentScale() {
+        if (!resolvedScale) return;
+        await ensureAudio();
+        Audio.playScale(resolvedScale.c3Offsets);
     }
 </script>
 
@@ -212,8 +236,37 @@
                     </div>
                 </div>
             {:else}
-                <!-- 完整樂理模式：顯示全部 Voicing 卡片 -->
-                <div class="label-xs">左手 Voicings ← 點擊選用並試聽（可直接點擊琴鍵單音試聽）</div>
+                <!-- 完整樂理模式：右手建議音階鍵盤 + 左手和弦 Voicing 鍵盤 -->
+                {#if resolvedScale}
+                    <div class="scale-keyboard-card">
+                        <div class="scale-kb-head">
+                            <div>
+                                <span class="label-xs" style="margin:0;">右手建議音階鍵盤（{chordData.rawRoot.replace('#', '♯').replace('b', '♭')} {resolvedScale.scaleName}）</span>
+                                <div class="scale-notes-inline">{resolvedScale.noteNames.join(' · ')}</div>
+                            </div>
+                            <div class="audio-actions">
+                                <button type="button" class="mini-btn" on:click={handlePlayCurrentScale}>🎵 試聽音階</button>
+                            </div>
+                        </div>
+
+                        <div class="scale-pill-row">
+                            {#each recommendedScales as sc, idx}
+                                <button
+                                    type="button"
+                                    class="scale-chip-btn"
+                                    class:active={activeScaleIdx === idx}
+                                    on:click={() => handleScaleSelect(idx)}
+                                >
+                                    {sc.primary ? '★ ' : ''}{sc.name}
+                                </button>
+                            {/each}
+                        </div>
+
+                        <Piano litNotes={resolvedScale.displayNotes} baseOctave={4} />
+                    </div>
+                {/if}
+
+                <div class="label-xs">左手和弦 Voicings ← 點擊選用並試聽（可直接點擊琴鍵單音試聽）</div>
                 {#each availableVoicings as v, i (chordStr + i)}
                     {@const resolved = resolveVoicing(v, chordData.root, ct)}
                     <div
@@ -519,6 +572,50 @@
     }
 
     .voicing-tip { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-dim); line-height: 1.6; }
+
+    .scale-keyboard-card {
+        background: rgba(90, 125, 154, 0.06);
+        border: 1px solid rgba(90, 125, 154, 0.35);
+        border-radius: 6px;
+        padding: 14px 16px;
+        margin-bottom: 18px;
+    }
+    .scale-kb-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+    }
+    .scale-notes-inline {
+        font-family: 'DM Mono', monospace;
+        font-size: 13px;
+        color: var(--gold);
+        margin-top: 2px;
+    }
+    .scale-pill-row {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+    }
+    .scale-chip-btn {
+        font-family: 'DM Mono', monospace;
+        font-size: 11px;
+        padding: 4px 10px;
+        border-radius: 14px;
+        border: 1px solid var(--border);
+        background: var(--surface2);
+        color: var(--text-dim);
+        cursor: pointer;
+    }
+    .scale-chip-btn.active {
+        background: rgba(90, 125, 154, 0.3);
+        border-color: var(--blue);
+        color: #cbe4f9;
+        font-weight: bold;
+    }
     .label-xs {
         font-size: var(--font-xs);
         letter-spacing: 2px;
