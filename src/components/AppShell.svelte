@@ -14,7 +14,15 @@
     function closeDrawer() {
         drawerOpen = false;
     }
+
+    function handleWindowKeydown(e) {
+        if (e.key === 'Escape' && drawerOpen) {
+            closeDrawer();
+        }
+    }
 </script>
+
+<svelte:window on:keydown={handleWindowKeydown} />
 
 <div class="shell">
     <Controls onToggleDrawer={toggleDrawer} />
@@ -60,7 +68,6 @@
 
     .focus-layout {
         flex: 1;
-        overflow-y: auto;
         max-width: 960px;
         width: 100%;
         margin: 0 auto;
@@ -128,8 +135,9 @@
 
     @media screen and (max-width: 1023px) {
         .app {
-            display: block;
-            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            overflow-y: visible;
         }
         .col {
             width: 100%;

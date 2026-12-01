@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CTYPES, VOICINGS, NOTES, SONGS } from '../src/lib/constants.js';
+import { CTYPES, VOICINGS, NOTES, KEY_OPTIONS, SONGS, normalizeKeyName } from '../src/lib/constants.js';
 import {
     parseChord,
     resolveVoicing,
@@ -9,7 +9,9 @@ import {
     computeVoiceLeadingHint,
     findBestVoicingIndex,
     getRecommendedScales,
-    resolveScaleNotes
+    resolveScaleNotes,
+    isDom,
+    isSharpKey
 } from '../src/lib/music-theory.js';
 
 test('All 12 keys x 13 chord types x available voicings resolve cleanly within 0..23', () => {
@@ -62,6 +64,9 @@ test('MIDI Wait Mode matching and Voice Leading hints', () => {
 
     assert.equal(checkMidiMatch([41, 48], dm7.displayNotes, false), true);  // F2 + C3
     assert.equal(checkMidiMatch([41, 49], dm7.displayNotes, false), false); // F2 + Db3
+    assert.equal(checkMidiMatch([41, 48, 50], dm7.displayNotes, false), false); // Extra wrong note D3 should fail
+    assert.equal(checkMidiMatch([53, 60], dm7.displayNotes, true), true); // Exact F3 + C4 (C3=48, F3=53, C4=60)
+    assert.equal(checkMidiMatch([53, 60, 62], dm7.displayNotes, true), false); // Strict extra wrong note should fail
 
     const hint = computeVoiceLeadingHint(dm7.displayNotes, g7.displayNotes, false);
     assert.match(hint, /C → B/);
@@ -85,4 +90,30 @@ test('All chord types have recommended scales resolving cleanly within 0..23', (
             }
         }
     }
+});
+
+test('isDom accurately identifies dominant chords only', () => {
+    for (const dom of ['7', '9', '13', '7b9', '7#9', '7alt', 'G7', 'Db13', 'E7b9']) {
+        assert.equal(isDom(dom), true, `Expected ${dom} to be dominant`);
+    }
+    for (const nonDom of ['m7', 'm9', 'm7b5', 'mMaj7', 'maj7', 'maj7#11', 'dim7', 'Dm7', 'Am7b5', 'Cmaj7']) {
+        assert.equal(isDom(nonDom), false, `Expected ${nonDom} NOT to be dominant`);
+    }
+});
+
+test('findBestVoicingIndex prefers same voicing tier (Rootless A <-> B)', () => {
+    const rootlessA = VOICINGS.find(v => v.name.includes('Rootless A'));
+    const dm7A = resolveVoicing(rootlessA, 'D', CTYPES['m7']);
+    const availG7 = VOICINGS.filter(v => v.types.includes('7'));
+    const bestIdx = findBestVoicingIndex(dm7A.displayNotes, 'G7', availG7);
+    assert.ok(availG7[bestIdx].name.includes('Rootless'), `Expected Rootless voicing, got ${availG7[bestIdx].name}`);
+});
+
+test('KEY_OPTIONS aligns with isSharpKey and normalizeKeyName', () => {
+    assert.equal(KEY_OPTIONS.length, 12);
+    assert.equal(isSharpKey('Gb'), false);
+    assert.equal(isSharpKey('Db'), false);
+    assert.equal(isSharpKey('G'), true);
+    assert.equal(normalizeKeyName('F#'), 'Gb');
+    assert.equal(normalizeKeyName('C#'), 'Db');
 });

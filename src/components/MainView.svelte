@@ -1,13 +1,13 @@
 <script>
     import {
         currentSong, currentKey, currentChordIdx, selectedVoicingIdx, selectedScaleIdx,
-        activeChords, practiceMode, bassAccompaniment, autoVoiceLeading,
-        audioInitialized, audioStatus, midiConnected, waitMode, midiMatchSuccess
+        activeChords, practiceMode, bassAccompaniment, lastVoicingNotes,
+        audioInitialized, audioStatus, midiConnected, waitMode, midiMatchSuccess, goToChord
     } from '../lib/store.js';
     import { CTYPES, INTERVAL_NAMES, VOICINGS, displayNote } from '../lib/constants.js';
     import {
         parseChord, formatCh, getDegreeLabel, resolveVoicing,
-        computeVoiceLeadingHint, findBestVoicingIndex, isSharpKey,
+        computeVoiceLeadingHint, isSharpKey,
         getRecommendedScales, resolveScaleNotes
     } from '../lib/music-theory.js';
     import Piano from './Piano.svelte';
@@ -36,19 +36,21 @@
     $: activeScale = recommendedScales[activeScaleIdx] || null;
     $: resolvedScale = (chordData && activeScale) ? resolveScaleNotes(chordData.root, activeScale.name, ct, preferSharps) : null;
 
-    // 計算上一個和弦到當前和弦的順指提示
-    $: prevResolved = (() => {
+    // 計算上一個和弦到當前和弦的順指提示（優先使用實際紀錄的上一個 Voicing，確保自動順指切換時提示正確）
+    $: fallbackPrevNotes = (() => {
         if (!prevChordStr || !activeVoicing) return null;
         const pp = parseChord(prevChordStr);
         const pct = pp ? CTYPES[pp.type] : null;
         if (!pp || !pct) return null;
         const prevAvail = VOICINGS.filter(v => v.types.includes(pp.type));
         const matchV = prevAvail.find(v => v.name === activeVoicing.name) || prevAvail[0];
-        return matchV ? resolveVoicing(matchV, pp.root, pct) : null;
+        return matchV ? resolveVoicing(matchV, pp.root, pct)?.displayNotes || null : null;
     })();
 
-    $: voiceLeadingHint = (prevResolved && activeResolved)
-        ? computeVoiceLeadingHint(prevResolved.displayNotes, activeResolved.displayNotes, preferSharps)
+    $: prevNotesForHint = $lastVoicingNotes || fallbackPrevNotes;
+
+    $: voiceLeadingHint = (prevNotesForHint && activeResolved)
+        ? computeVoiceLeadingHint(prevNotesForHint, activeResolved.displayNotes, preferSharps)
         : '';
 
     async function ensureAudio() {
@@ -62,15 +64,7 @@
     }
 
     function selectChord(idx) {
-        const prevNotes = activeResolved?.displayNotes || null;
-        currentChordIdx.set(idx);
-        if ($autoVoiceLeading && prevNotes && chords[idx]) {
-            const np = parseChord(chords[idx]);
-            const nextAvail = np ? VOICINGS.filter(v => v.types.includes(np.type)) : [];
-            if (nextAvail.length > 0) {
-                selectedVoicingIdx.set(findBestVoicingIndex(prevNotes, chords[idx], nextAvail));
-            }
-        }
+        goToChord(idx);
     }
 
     async function playVoicing(resolved, arpeggiate = false) {
@@ -230,6 +224,13 @@
                                     <span class="fn-finger">{note.finger}指</span>
                                 </div>
                             {/each}
+                        </div>
+
+                        <div class="piano-legend" aria-label="琴鍵顏色說明">
+                            <span class="leg-item"><i class="dot dot-root"></i>根音 R</span>
+                            <span class="leg-item"><i class="dot dot-3"></i>3rd 音</span>
+                            <span class="leg-item"><i class="dot dot-7"></i>7th 音</span>
+                            <span class="leg-item"><i class="dot dot-ext"></i>延伸/色彩音</span>
                         </div>
 
                         <div class="voicing-tip">{@html activeResolved.tip}</div>
@@ -463,7 +464,7 @@
     }
     .bar-sep { width: 1px; height: 22px; background: var(--border); margin: 0 6px; }
 
-    .voicings-area { padding: 16px 24px; flex: 1; overflow-y: auto; }
+    .voicings-area { padding: 16px 24px; flex: 1; }
 
     /* Focus Mode */
     .voicing-pills {
@@ -624,6 +625,22 @@
         margin-bottom: 8px;
     }
     .empty-msg { color: var(--text-dim); font-style: italic; opacity: 0.6; }
+
+    .piano-legend {
+        display: flex;
+        justify-content: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        margin-top: 10px;
+        font-size: 11px;
+        color: var(--text-dim);
+    }
+    .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot-root { background: var(--gold); }
+    .dot-3 { background: var(--blue); }
+    .dot-7 { background: var(--green); }
+    .dot-ext { background: var(--gold-light); opacity: 0.7; }
 
     @media (max-width: 600px) {
         .chord-big { font-size: 52px; }

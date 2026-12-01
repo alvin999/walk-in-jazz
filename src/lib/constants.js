@@ -1,7 +1,14 @@
 export const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+// 爵士標準 12 調選項（優先使用常用降記號調性，確保選單顯示與升降記號判斷一致）
+export const KEY_OPTIONS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+export const SHARP_TO_FLAT_KEY = { 'C#': 'Db', 'D#': 'Eb', 'F#': 'Gb', 'G#': 'Ab', 'A#': 'Bb' };
 export const NOTE_NICE = n => ({ 'C#': 'C♯', 'D#': 'D♯', 'F#': 'F♯', 'G#': 'G♯', 'A#': 'A♯', 'Db': 'D♭', 'Eb': 'E♭', 'Gb': 'G♭', 'Ab': 'A♭', 'Bb': 'B♭' }[n] || n);
 export const FLAT_TO_SHARP = { 'Db': 'C#', 'Eb': 'D#', 'Gb': 'F#', 'Ab': 'G#', 'Bb': 'A#' };
 export const SHARP_TO_FLAT_NICE = { 'C#': 'D♭', 'D#': 'E♭', 'F#': 'G♭', 'G#': 'A♭', 'A#': 'B♭' };
+
+export function normalizeKeyName(k) {
+    return SHARP_TO_FLAT_KEY[k] || k;
+}
 
 export function ni(n) {
     n = FLAT_TO_SHARP[n] || n;

@@ -1,7 +1,7 @@
 <script>
-    import { activeChords, currentChordIdx, currentKey, selectedScaleIdx, audioInitialized, audioStatus } from '../lib/store.js';
-    import { CTYPES, INTERVAL_NAMES, noteAt } from '../lib/constants.js';
-    import { parseChord, tritoneSub, getBackCycle, isDom, isSharpKey, getRecommendedScales, resolveScaleNotes } from '../lib/music-theory.js';
+    import { activeChords, currentChordIdx, currentKey, selectedScaleIdx, audioInitialized, audioStatus, rhythmStyle } from '../lib/store.js';
+    import { CTYPES, INTERVAL_NAMES, VOICINGS, noteAt } from '../lib/constants.js';
+    import { parseChord, tritoneSub, getBackCycle, isDom, isSharpKey, getRecommendedScales, resolveScaleNotes, resolveVoicing } from '../lib/music-theory.js';
     import * as Audio from '../lib/audio-engine.js';
 
     $: chordStr = $activeChords[$currentChordIdx] || null;
@@ -16,12 +16,11 @@
     $: resolvedScale = (chordData && activeScale) ? resolveScaleNotes(chordData.root, activeScale.name, ct, preferSharps) : null;
 
     let reharmType = 'tritone';
-    let rhythmType = 'swing';
 
     const rhythms = {
-        swing: { name: 'Swing', pattern: '<span class="beat-strong">1</span> & <span class="beat-off">2</span> & <span class="beat-strong">3</span> & <span class="beat-off">4</span> & <br>強調 2, 4 拍與後半拍。' },
-        bossa: { name: 'Bossa Nova', pattern: '<span class="beat-strong">1</span> . <span class="beat-off">&</span> 2 . <span class="beat-strong">3</span> . <span class="beat-off">&</span> 4 .<br>經典的同步切分節奏。' },
-        ballad: { name: 'Ballad', pattern: '<span class="beat-strong">1</span> . . . <span class="beat-strong">3</span> . . . <br>穩定的四分音符鋪底。' }
+        swing: { name: 'Swing', pattern: '<span class="beat-strong">1</span> & <span class="beat-off">2</span> & <span class="beat-strong">3</span> & <span class="beat-off">4</span> & <br>強調 2, 4 拍與後半拍（伴奏同步切換）。' },
+        bossa: { name: 'Bossa Nova', pattern: '<span class="beat-strong">1</span> . <span class="beat-off">&</span> 2 . <span class="beat-strong">3</span> . <span class="beat-off">&</span> 4 .<br>經典同步切分節奏（伴奏同步切換）。' },
+        ballad: { name: 'Ballad', pattern: '<span class="beat-strong">1</span> . . . <span class="beat-strong">3</span> . . . <br>穩定溫暖的長音鋪底（伴奏同步切換）。' }
     };
 
     function formatToneChip(root, semi) {
@@ -40,53 +39,41 @@
         }
     }
 
-    async function selectScale(idx) {
-        selectedScaleIdx.set(idx);
-        const s = recommendedScales[idx];
-        if (s && chordData) {
-            const res = resolveScaleNotes(chordData.root, s.name, ct, preferSharps);
-            if (res) {
-                await ensureAudio();
-                Audio.playScale(res.c3Offsets);
-            }
-        }
+    async function previewChordByStr(chStr) {
+        const p = parseChord(chStr);
+        const typeDef = p ? CTYPES[p.type] : null;
+        if (!p || !typeDef) return;
+        const v = VOICINGS.find(item => item.types.includes(p.type)) || VOICINGS[0];
+        const res = resolveVoicing(v, p.root, typeDef);
+        if (!res) return;
+        await ensureAudio();
+        Audio.playChord(p.root, res.c3Offsets, { includeBass: true, duration: '2n' });
     }
 
-    async function handlePlayScale() {
-        if (!resolvedScale) return;
+    async function previewBackCycle(targetRoot) {
+        const cycle = getBackCycle(targetRoot);
+        const parts = cycle.split('→').map(s => s.trim());
         await ensureAudio();
-        Audio.playScale(resolvedScale.c3Offsets);
+        parts.forEach((ch, idx) => {
+            setTimeout(() => {
+                previewChordByStr(ch);
+            }, idx * 650);
+        });
     }
 </script>
 
 <div class="theory-panel">
-    <!-- Recommended Scales -->
+    <!-- Recommended Scale Details (Selection is in MainView right-hand scale keyboard) -->
     <div class="sec">
-        <div class="sec-title">推薦音階（點擊於音階鍵盤顯示）</div>
-        {#if ct && chordData && recommendedScales.length > 0}
-            <div class="scale-pills">
-                {#each recommendedScales as sc, i}
-                    <button
-                        type="button"
-                        class="toggle-btn"
-                        class:on={activeScaleIdx === i}
-                        on:click={() => selectScale(i)}
-                    >
-                        {sc.primary ? '★ ' : ''}{sc.name}
-                    </button>
-                {/each}
-            </div>
-
-            {#if resolvedScale}
-                <div class="scale-box">
-                    <div class="scale-head">
-                        <div class="scale-name">{chordData.rawRoot.replace('#', '♯').replace('b', '♭')} {resolvedScale.scaleName}</div>
-                        <button type="button" class="play-scale-btn" on:click={handlePlayScale}>🎵 試聽音階</button>
-                    </div>
-                    <div class="scale-notes-line">{resolvedScale.noteNames.join(' · ')}</div>
-                    <p class="scale-desc">{resolvedScale.desc}</p>
+        <div class="sec-title">音階解析與色彩音</div>
+        {#if ct && chordData && resolvedScale}
+            <div class="scale-box">
+                <div class="scale-head">
+                    <div class="scale-name">{chordData.rawRoot.replace('#', '♯').replace('b', '♭')} {resolvedScale.scaleName}</div>
                 </div>
-            {/if}
+                <div class="scale-notes-line">{resolvedScale.noteNames.join(' · ')}</div>
+                <p class="scale-desc">{resolvedScale.desc}</p>
+            </div>
 
             <div class="avoid-note-row">
                 {#each (ct.color || []) as c}
@@ -112,9 +99,11 @@
             <div class="reharm-box">
                 {#if reharmType === 'tritone'}
                     {#if canTritone}
+                        {@const subChord = tritoneSub(chordStr)}
                         <div class="reharm-row">
                             <span class="reharm-label">Tritone Sub:</span>
-                            <span class="reharm-new">{tritoneSub(chordStr)}</span>
+                            <span class="reharm-new">{subChord}</span>
+                            <button type="button" class="play-scale-btn" on:click={() => previewChordByStr(subChord)}>🔊 試聽</button>
                         </div>
                         <p class="reharm-why">將屬七和弦替換為距離三全音（6 半音）的屬和弦，兩者共享相同的 3rd 與 7th。</p>
                     {:else}
@@ -124,6 +113,7 @@
                     <div class="reharm-row">
                         <span class="reharm-label">ii-V 擴展:</span>
                         <span class="reharm-new">{getBackCycle(chordData.root)}</span>
+                        <button type="button" class="play-scale-btn" on:click={() => previewBackCycle(chordData.root)}>🔊 試聽</button>
                     </div>
                     <p class="reharm-why">在進入目標和弦前，先插入一組導向它的 ii-V 進行，增加聲部流動感。</p>
                 {/if}
@@ -135,14 +125,14 @@
 
     <!-- Rhythm patterns -->
     <div class="sec">
-        <div class="sec-title">節奏型提示</div>
+        <div class="sec-title">伴奏節奏型（連動自動伴奏）</div>
         <div class="toggle-row">
             {#each Object.keys(rhythms) as r}
-                <button class="toggle-btn" class:on={rhythmType === r} on:click={() => rhythmType = r}>{rhythms[r].name}</button>
+                <button class="toggle-btn" class:on={$rhythmStyle === r} on:click={() => rhythmStyle.set(r)}>{rhythms[r].name}</button>
             {/each}
         </div>
         <div class="rhythm-box">
-            {@html rhythms[rhythmType].pattern}
+            {@html rhythms[$rhythmStyle].pattern}
         </div>
     </div>
 

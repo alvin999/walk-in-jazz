@@ -1,4 +1,5 @@
 import { writable } from 'svelte/store';
+import { normalizeKeyName } from './constants.js';
 
 const STORAGE_KEY = 'walk-in-jazz:progress-v1';
 
@@ -29,6 +30,16 @@ function createDefaultState() {
     };
 }
 
+function normalizeKeyCounts(rawCounts) {
+    if (!rawCounts || typeof rawCounts !== 'object') return {};
+    const normalized = {};
+    for (const [k, v] of Object.entries(rawCounts)) {
+        const nk = normalizeKeyName(k);
+        normalized[nk] = (normalized[nk] || 0) + (Number(v) || 0);
+    }
+    return normalized;
+}
+
 function loadState() {
     if (typeof window === 'undefined' || !window.localStorage) {
         return createDefaultState();
@@ -39,17 +50,19 @@ function loadState() {
         const parsed = JSON.parse(raw);
         const today = getTodayStr();
         const yesterday = getYesterdayStr();
+        const normalizedCounts = normalizeKeyCounts(parsed.keyCounts);
 
         if (parsed.date !== today) {
             const keepStreak = parsed.lastActiveDate === yesterday || parsed.lastActiveDate === today;
             return {
                 ...createDefaultState(),
+                dailyGoal: parsed.dailyGoal || 4,
                 streak: keepStreak ? (parsed.streak || 0) : 0,
                 lastActiveDate: parsed.lastActiveDate || null,
-                keyCounts: parsed.keyCounts || {}
+                keyCounts: normalizedCounts
             };
         }
-        return { ...createDefaultState(), ...parsed };
+        return { ...createDefaultState(), ...parsed, keyCounts: normalizedCounts };
     } catch {
         return createDefaultState();
     }
@@ -66,9 +79,25 @@ function saveState(state) {
 
 export const practiceProgress = writable(loadState());
 
+export function setDailyGoal(goal) {
+    const validGoal = Math.max(1, Math.min(24, Number(goal) || 4));
+    practiceProgress.update(curr => {
+        const updated = { ...curr, dailyGoal: validGoal };
+        saveState(updated);
+        return updated;
+    });
+}
+
+export function resetProgress() {
+    const fresh = createDefaultState();
+    saveState(fresh);
+    practiceProgress.set(fresh);
+}
+
 export function recordRoundComplete(key) {
     const today = getTodayStr();
     const yesterday = getYesterdayStr();
+    const normKey = key ? normalizeKeyName(key) : null;
 
     practiceProgress.update(curr => {
         const isNewDay = curr.date !== today;
@@ -81,8 +110,8 @@ export function recordRoundComplete(key) {
         }
 
         const nextKeyCounts = { ...(curr.keyCounts || {}) };
-        if (key) {
-            nextKeyCounts[key] = (nextKeyCounts[key] || 0) + 1;
+        if (normKey) {
+            nextKeyCounts[normKey] = (nextKeyCounts[normKey] || 0) + 1;
         }
 
         const updated = {

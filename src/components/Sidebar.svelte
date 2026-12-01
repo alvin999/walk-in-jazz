@@ -1,20 +1,23 @@
 <script>
-    import { currentSong, currentKey, currentChordIdx, bpm } from '../lib/store.js';
-    import { SONGS, NOTES, SHARP_TO_FLAT_NICE, NOTE_NICE } from '../lib/constants.js';
+    import { currentSong, currentKey, currentChordIdx, bpm, lastVoicingNotes } from '../lib/store.js';
+    import { SONGS, KEY_OPTIONS, displayNote } from '../lib/constants.js';
+    import { isSharpKey } from '../lib/music-theory.js';
 
     export let onSelectDone = null;
 
-    const displayNote = (n) => SHARP_TO_FLAT_NICE[n] || NOTE_NICE(n);
+    const showKey = (n) => displayNote(n, isSharpKey(n));
 
     function selectSong(song) {
         currentSong.set(song);
         currentKey.set(song.key);
         bpm.set(song.bpm || 100);
+        lastVoicingNotes.set(null);
         currentChordIdx.set(0);
         if (onSelectDone) onSelectDone();
     }
 
     function selectKey(key) {
+        lastVoicingNotes.set(null);
         currentKey.set(key);
     }
 </script>
@@ -25,17 +28,17 @@
         <div class="sec-title">
             調性移調 Key
             {#if $currentSong && $currentSong.key !== $currentKey}
-                <span class="transpose-tag">原調 {displayNote($currentSong.key)} → {displayNote($currentKey)}</span>
+                <span class="transpose-tag">原調 {showKey($currentSong.key)} → {showKey($currentKey)}</span>
             {/if}
         </div>
         <div class="key-grid">
-            {#each NOTES as note}
+            {#each KEY_OPTIONS as note}
                 <button
                     class="key-btn"
                     class:active={$currentKey === note}
                     on:click={() => selectKey(note)}
                 >
-                    {displayNote(note)}
+                    {showKey(note)}
                 </button>
             {/each}
         </div>

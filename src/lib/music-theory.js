@@ -111,19 +111,27 @@ export function resolveVoicing(voicing, root, ct) {
 
 /**
  * 尋找前一個和弦到目前和弦最佳聲部導引 (Voice Leading) 的 Voicing 索引
+ * @param {Array} prevDisplayNotes - 前一個和弦的 displayNotes
+ * @param {string} chordStr - 目標和弦字串
+ * @param {Array} availableVoicings - 可用的 Voicings 清單
+ * @param {Object} [options] - 額外選項，避免跨層級跳動
+ * @param {number} [options.prevNoteCount] - 前一個 Voicing 的音數
+ * @param {boolean} [options.prevHasRoot] - 前一個 Voicing 是否包含根音
  */
-export function findBestVoicingIndex(prevDisplayNotes, chordStr, availableVoicings) {
+export function findBestVoicingIndex(prevDisplayNotes, chordStr, availableVoicings, options = {}) {
     if (!availableVoicings || availableVoicings.length === 0) return 0;
     const p = parseChord(chordStr);
     const ct = p ? CTYPES[p.type] : null;
     if (!p || !ct) return 0;
     if (!prevDisplayNotes || prevDisplayNotes.length === 0) return 0;
 
+    const prevCount = options.prevNoteCount ?? prevDisplayNotes.length;
+    const prevHasRoot = options.prevHasRoot ?? prevDisplayNotes.some(n => n.role === 'R');
+
     let bestIdx = 0;
-    let bestDist = Infinity;
+    let bestScore = Infinity;
 
     availableVoicings.forEach((v, idx) => {
-        // 優先在同層級中比較；避免突然跳到帶根音或不同數量除非距離很近
         const resolved = resolveVoicing(v, p.root, ct);
         if (!resolved) return;
         const currSemis = resolved.displayNotes.map(n => n.semi);
@@ -136,8 +144,16 @@ export function findBestVoicingIndex(prevDisplayNotes, chordStr, availableVoicin
         });
         // 平均每顆音的移動距離
         const avgDist = totalDist / currSemis.length;
-        if (avgDist < bestDist) {
-            bestDist = avgDist;
+
+        // 同層級優先權：避免從 3 音 Rootless 突然跳到 2 音 Guide Tones 或帶根音按法
+        const currHasRoot = resolved.displayNotes.some(n => n.role === 'R');
+        let penalty = 0;
+        if (currHasRoot !== prevHasRoot) penalty += 6;
+        if (currSemis.length !== prevCount) penalty += 3;
+
+        const score = avgDist + penalty;
+        if (score < bestScore) {
+            bestScore = score;
             bestIdx = idx;
         }
     });
@@ -186,7 +202,7 @@ export function computeVoiceLeadingHint(prevDisplayNotes, currDisplayNotes, pref
 
 /**
  * 檢查目前 MIDI 按下的琴鍵是否符合目標 Voicing
- * 預設以 Pitch Class（音名）判定，不限制八度，降低初學者找音門檻
+ * 預設以 Pitch Class（音名）判定，不限制八度，降低初學者找音門檻；同時排除多按的錯音
  */
 export function checkMidiMatch(pressedMidiNotes, targetDisplayNotes, strictOctave = false) {
     if (!targetDisplayNotes || targetDisplayNotes.length === 0) return false;
@@ -194,13 +210,22 @@ export function checkMidiMatch(pressedMidiNotes, targetDisplayNotes, strictOctav
 
     if (strictOctave) {
         // C3 = MIDI 48
-        const targetMidis = targetDisplayNotes.map(n => 48 + n.semi);
-        return targetMidis.every(m => pressedMidiNotes.includes(m));
+        const targetMidis = new Set(targetDisplayNotes.map(n => 48 + n.semi));
+        const pressedSet = new Set(pressedMidiNotes);
+        if (pressedSet.size !== targetMidis.size) return false;
+        for (const m of targetMidis) {
+            if (!pressedSet.has(m)) return false;
+        }
+        return true;
     }
 
     const pressedPitchClasses = new Set(pressedMidiNotes.map(m => m % 12));
-    const targetPitchClasses = targetDisplayNotes.map(n => n.pitchClass);
-    return targetPitchClasses.every(pc => pressedPitchClasses.has(pc));
+    const targetPitchClasses = new Set(targetDisplayNotes.map(n => n.pitchClass));
+    if (pressedPitchClasses.size !== targetPitchClasses.size) return false;
+    for (const pc of targetPitchClasses) {
+        if (!pressedPitchClasses.has(pc)) return false;
+    }
+    return true;
 }
 
 export function getDegreeLabel(root, key, ct) {
@@ -208,11 +233,14 @@ export function getDegreeLabel(root, key, ct) {
     const ki = ni(key);
     const diff = (ri - ki + 12) % 12;
     const degMap = { 0: 'I', 1: '♭II', 2: 'II', 3: '♭III', 4: 'III', 5: 'IV', 6: '♭V/♯IV', 7: 'V', 8: '♭VI', 9: 'VI', 10: '♭VII', 11: 'VII' };
-    return `${degMap[diff]} / ${SHARP_TO_FLAT_NICE[key] || key}`;
+    return `${degMap[diff]} / ${displayNote(key, isSharpKey(key))}`;
 }
 
 export function isDom(name) {
-    return /7|9|13/.test(name) && !name.includes('maj7') && !name.includes('dim');
+    if (!name) return false;
+    const p = parseChord(name);
+    const t = p ? p.type : name;
+    return ['7', '9', '13', '7b9', '7#9', '7alt'].includes(t);
 }
 
 export function tritoneSub(name) {

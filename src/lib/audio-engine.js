@@ -58,36 +58,48 @@ export async function initAudio(onLoadCallback) {
 /**
  * 播放和弦（統一使用以 C3 為 0 的半音偏移 c3Offsets，與鋼琴圖示完全一致）
  */
-export function playChord(root, c3Offsets, { includeBass = false, arpeggiate = false, duration = '2n' } = {}) {
+export function playChord(root, c3Offsets, { includeBass = false, arpeggiate = false, duration = '2n', time = null, velocity = 0.85 } = {}) {
     if (!sampler || !isLoaded || !c3Offsets?.length) return;
 
-    const now = Tone.now();
+    const now = time ?? Tone.now();
     const notes = c3Offsets.map(offset => Tone.Frequency('C3').transpose(offset).toNote());
 
     if (includeBass && root) {
         const bassNote = Tone.Frequency(root + '2').toNote();
-        sampler.triggerAttackRelease(bassNote, duration, now, 0.55);
+        sampler.triggerAttackRelease(bassNote, duration, now, Math.min(0.65, velocity * 0.7));
     }
 
     if (arpeggiate) {
         notes.forEach((n, idx) => {
-            sampler.triggerAttackRelease(n, duration, now + idx * 0.14, 0.8);
+            sampler.triggerAttackRelease(n, duration, now + idx * 0.14, velocity);
         });
     } else {
-        sampler.triggerAttackRelease(notes, duration, now, 0.85);
+        sampler.triggerAttackRelease(notes, duration, now, velocity);
     }
 }
 
-export function playBassNote(root, duration = '4n') {
+export function playBassNote(root, duration = '4n', time = null, velocity = 0.5) {
     if (!sampler || !isLoaded || !root) return;
     const bassNote = Tone.Frequency(root + '2').toNote();
-    sampler.triggerAttackRelease(bassNote, duration, Tone.now(), 0.5);
+    sampler.triggerAttackRelease(bassNote, duration, time ?? Tone.now(), velocity);
 }
 
 export function playSingleKey(c3Offset) {
     if (!sampler || !isLoaded) return;
     const note = Tone.Frequency('C3').transpose(c3Offset).toNote();
     sampler.triggerAttackRelease(note, '4n', Tone.now(), 0.85);
+}
+
+export function noteOn(midiNumber, velocity = 0.8) {
+    if (!sampler || !isLoaded) return;
+    const note = Tone.Frequency(midiNumber, 'midi').toNote();
+    sampler.triggerAttack(note, Tone.now(), Math.max(0.15, Math.min(1, velocity)));
+}
+
+export function noteOff(midiNumber) {
+    if (!sampler || !isLoaded) return;
+    const note = Tone.Frequency(midiNumber, 'midi').toNote();
+    sampler.triggerRelease(note, Tone.now());
 }
 
 export function playScale(c3Offsets) {
@@ -100,10 +112,10 @@ export function playScale(c3Offsets) {
     });
 }
 
-export function playMetronomeClick(isDownbeat = false) {
+export function playMetronomeClick(isDownbeat = false, time = null) {
     if (!metroSynth) return;
     const freq = isDownbeat ? 1046.5 : 783.99; // C6 on beat 1, G5 on beats 2-4
-    metroSynth.triggerAttackRelease(freq, '32n', Tone.now(), isDownbeat ? 0.45 : 0.25);
+    metroSynth.triggerAttackRelease(freq, '32n', time ?? Tone.now(), isDownbeat ? 0.45 : 0.25);
 }
 
 export function setReverb(level) {

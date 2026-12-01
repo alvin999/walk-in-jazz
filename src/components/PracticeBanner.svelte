@@ -1,45 +1,64 @@
 <script>
-    import { NOTES, SHARP_TO_FLAT_NICE, NOTE_NICE } from '../lib/constants.js';
-    import { currentKey, currentSong } from '../lib/store.js';
-    import { practiceProgress } from '../lib/practice-progress.js';
+    import { KEY_OPTIONS, displayNote } from '../lib/constants.js';
+    import { isSharpKey } from '../lib/music-theory.js';
+    import { currentKey, currentSong, lastVoicingNotes } from '../lib/store.js';
+    import { practiceProgress, recordRoundComplete, setDailyGoal, resetProgress } from '../lib/practice-progress.js';
 
-    const displayNote = (n) => SHARP_TO_FLAT_NICE[n] || NOTE_NICE(n);
+    const showKey = (n) => displayNote(n, isSharpKey(n));
 
     $: rounds = $practiceProgress.todayRounds || 0;
     $: goal = $practiceProgress.dailyGoal || 4;
     $: pct = Math.min(100, Math.round((rounds / goal) * 100));
     $: streak = $practiceProgress.streak || 0;
     $: keyCounts = $practiceProgress.keyCounts || {};
-    $: masteredKeys = Object.values(keyCounts).filter(c => c > 0).length;
+    $: masteredKeys = KEY_OPTIONS.filter(k => (keyCounts[k] || 0) > 0).length;
+
+    function cycleGoal() {
+        const nextGoal = goal === 4 ? 8 : (goal === 8 ? 12 : 4);
+        setDailyGoal(nextGoal);
+    }
+
+    function handleSelectKey(n) {
+        lastVoicingNotes.set(null);
+        currentKey.set(n);
+    }
 </script>
 
 <div class="practice-banner">
     <div class="pb-left">
         <div class="pb-title">
-            <span class="pb-badge">今日 5 分鐘</span>
-            <span>{$currentSong?.title || '練習'}（{displayNote($currentKey)} 調）</span>
+            <span class="pb-badge">今日實彈</span>
+            <span>{$currentSong?.title || '練習'}（{showKey($currentKey)} 調）</span>
         </div>
         <div class="pb-progress-row">
             <div class="pb-bar">
                 <div class="pb-fill" style="width: {pct}%"></div>
             </div>
-            <span class="pb-count">
+            <button type="button" class="pb-count-btn" on:click={cycleGoal} title="點擊切換每日目標（4 / 8 / 12 遍）">
                 {#if rounds >= goal}
                     ✅ 今日達標 ({rounds}/{goal} 遍)
                 {:else}
                     進度 {rounds}/{goal} 遍
                 {/if}
-            </span>
+            </button>
+            <button type="button" class="pb-action-btn" on:click={() => recordRoundComplete($currentKey)} title="無 MIDI 鍵盤時可手動打卡完成一遍">
+                +1 完成
+            </button>
+            {#if rounds > 0 || masteredKeys > 0}
+                <button type="button" class="pb-reset-btn" on:click={resetProgress} title="重置練習紀錄">
+                    重置
+                </button>
+            {/if}
             {#if streak > 0}
                 <span class="pb-streak">🔥 {streak} 天</span>
             {/if}
         </div>
     </div>
 
-    <div class="pb-keys" title="12 調熟練度（點擊可直接移調練習）">
+    <div class="pb-keys" title="12 調實彈熟練度（點擊可直接移調練習）">
         <div class="pb-keys-head">12 調點亮 {masteredKeys}/12</div>
         <div class="pb-key-grid">
-            {#each NOTES as n}
+            {#each KEY_OPTIONS as n}
                 {@const cnt = keyCounts[n] || 0}
                 <button
                     type="button"
@@ -47,10 +66,10 @@
                     class:active={$currentKey === n}
                     class:lit={cnt >= 1}
                     class:mastered={cnt >= 3}
-                    on:click={() => currentKey.set(n)}
-                    title="{displayNote(n)} 調：已完成 {cnt} 遍"
+                    on:click={() => handleSelectKey(n)}
+                    title="{showKey(n)} 調：已完成 {cnt} 遍"
                 >
-                    {displayNote(n)}
+                    {showKey(n)}
                 </button>
             {/each}
         </div>
@@ -96,7 +115,41 @@
     .pb-progress-row {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .pb-count-btn {
+        background: transparent;
+        border: none;
+        padding: 0;
+        font-family: inherit;
+        font-size: 11px;
+        color: var(--text-mid);
+        cursor: pointer;
+    }
+    .pb-count-btn:hover {
+        color: var(--gold);
+        text-decoration: underline;
+    }
+
+    .pb-action-btn, .pb-reset-btn {
+        font-family: 'DM Mono', monospace;
+        font-size: 10px;
+        padding: 2px 7px;
+        border-radius: 3px;
+        border: 1px solid var(--border);
+        background: var(--surface2);
+        color: var(--text-mid);
+        cursor: pointer;
+    }
+    .pb-action-btn:hover {
+        border-color: var(--gold);
+        color: var(--gold);
+    }
+    .pb-reset-btn:hover {
+        border-color: var(--red);
+        color: var(--red);
     }
 
     .pb-bar {

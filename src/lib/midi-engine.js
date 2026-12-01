@@ -8,21 +8,25 @@ import {
     midiMatchSuccess,
     waitMode,
     strictOctave,
+    midiAudioFeedback,
+    sustainPedal,
     isPlaying,
     activeChords,
     currentChordIdx,
     currentKey,
     selectedVoicingIdx,
     bassAccompaniment,
-    autoVoiceLeading
+    goToChord
 } from './store.js';
 import { CTYPES, VOICINGS } from './constants.js';
-import { parseChord, resolveVoicing, checkMidiMatch, findBestVoicingIndex } from './music-theory.js';
+import { parseChord, resolveVoicing, checkMidiMatch } from './music-theory.js';
 import * as Audio from './audio-engine.js';
 import { recordRoundComplete } from './practice-progress.js';
 
 let midiAccess = null;
 const activeNotesSet = new Set();
+const sustainedNotesSet = new Set();
+let isPedalDown = false;
 let advanceLock = false;
 
 export function checkMidiSupport() {
@@ -68,16 +72,40 @@ function bindInputs() {
 }
 
 function handleMidiMessage(event) {
-    const [status, note, velocity] = event.data;
+    const [status, data1, data2] = event.data;
     const command = status & 0xf0;
 
-    if (command === 0x90 && velocity > 0) {
+    if (command === 0x90 && data2 > 0) {
+        const note = data1;
+        sustainedNotesSet.delete(note);
         activeNotesSet.add(note);
         pressedMidiNotes.set(Array.from(activeNotesSet));
+        if (get(midiAudioFeedback)) {
+            Audio.noteOn(note, data2 / 127);
+        }
         evaluateWaitMode();
-    } else if (command === 0x80 || (command === 0x90 && velocity === 0)) {
+    } else if (command === 0x80 || (command === 0x90 && data2 === 0)) {
+        const note = data1;
         activeNotesSet.delete(note);
         pressedMidiNotes.set(Array.from(activeNotesSet));
+        if (isPedalDown) {
+            sustainedNotesSet.add(note);
+        } else {
+            Audio.noteOff(note);
+        }
+    } else if (command === 0xb0 && data1 === 64) {
+        // Sustain Pedal (CC 64)
+        const nextDown = data2 >= 64;
+        if (isPedalDown && !nextDown) {
+            for (const n of sustainedNotesSet) {
+                if (!activeNotesSet.has(n)) {
+                    Audio.noteOff(n);
+                }
+            }
+            sustainedNotesSet.clear();
+        }
+        isPedalDown = nextDown;
+        sustainPedal.set(nextDown);
     }
 }
 
@@ -118,7 +146,6 @@ function evaluateWaitMode() {
             Audio.playBassNote(target.p.root, '2n');
         }
 
-        const prevNotes = target.resolved.displayNotes;
         setTimeout(() => {
             midiMatchSuccess.set(false);
             const chords = get(activeChords);
@@ -128,16 +155,7 @@ function evaluateWaitMode() {
                 if (prevIdx === chords.length - 1 && nextIdx === 0) {
                     recordRoundComplete(get(currentKey));
                 }
-                currentChordIdx.set(nextIdx);
-
-                if (get(autoVoiceLeading)) {
-                    const nextChord = chords[nextIdx];
-                    const np = parseChord(nextChord);
-                    const nextAvail = np ? VOICINGS.filter(v => v.types.includes(np.type)) : [];
-                    if (nextAvail.length > 0) {
-                        selectedVoicingIdx.set(findBestVoicingIndex(prevNotes, nextChord, nextAvail));
-                    }
-                }
+                goToChord(nextIdx);
             }
             // 短暫解鎖，避免同一手按鍵尚未放開就連續跳過下一個和弦
             setTimeout(() => {

@@ -3,14 +3,17 @@
     import {
         isPlaying, bpm, currentBeat, audioStatus, audioInitialized,
         currentChordIdx, activeChords, practiceMode, bassAccompaniment,
-        metronomeEnabled, autoVoiceLeading, waitMode,
-        midiSupported, midiConnected, midiDeviceName, midiError
+        metronomeEnabled, autoVoiceLeading, waitMode, strictOctave,
+        midiAudioFeedback, midiSupported, midiConnected, midiDeviceName,
+        midiError, goToChord
     } from '../lib/store.js';
     import * as Audio from '../lib/audio-engine.js';
     import { connectMidi, checkMidiSupport } from '../lib/midi-engine.js';
     import '../lib/playback-engine.js';
 
     export let onToggleDrawer = null;
+
+    let midiSettingsOpen = false;
 
     onMount(() => {
         checkMidiSupport();
@@ -33,13 +36,21 @@
     }
 
     function moveChord(dir) {
-        const len = $activeChords.length;
-        if (len === 0) return;
-        currentChordIdx.update(i => (i + dir + len) % len);
+        if ($activeChords.length === 0) return;
+        goToChord($currentChordIdx + dir);
     }
 
     function handleBpmInput(e) {
         bpm.set(parseInt(e.target.value, 10));
+    }
+
+    function adjustBpm(delta) {
+        bpm.update(v => Math.max(40, Math.min(220, v + delta)));
+    }
+
+    function dismissStatus() {
+        midiError.set('');
+        audioStatus.set('');
     }
 
     async function handleConnectMidi() {
@@ -87,11 +98,13 @@
 
     <div class="ctrl-group">
         <div class="bpm-wrap">
+            <button type="button" class="bpm-step" on:click={() => adjustBpm(-5)} aria-label="降低 5 BPM">-5</button>
             <div>
                 <div class="bpm-unit">BPM</div>
                 <div class="bpm-num">{$bpm}</div>
             </div>
-            <input type="range" min="40" max="220" value={$bpm} on:input={handleBpmInput}>
+            <button type="button" class="bpm-step" on:click={() => adjustBpm(5)} aria-label="增加 5 BPM">+5</button>
+            <input type="range" min="40" max="220" value={$bpm} on:input={handleBpmInput} aria-label="BPM 速度">
         </div>
     </div>
 
@@ -113,14 +126,33 @@
         </button>
 
         {#if $midiConnected}
-            <button
-                class="chip-btn"
-                class:active={$waitMode}
-                on:click={() => waitMode.update(v => !v)}
-                title="等待模式：不趕拍子，按對和弦自動跳下一個"
-            >
-                等待模式 {$waitMode ? 'ON' : 'OFF'}
-            </button>
+            <div class="midi-popover-wrap">
+                <button
+                    type="button"
+                    class="chip-btn"
+                    class:active={$waitMode || midiSettingsOpen}
+                    on:click={() => midiSettingsOpen = !midiSettingsOpen}
+                    title="MIDI 等待模式、嚴格八度與發聲設定"
+                >
+                    ⚙ MIDI {$waitMode ? '· 等待ON' : ''}
+                </button>
+                {#if midiSettingsOpen}
+                    <div class="midi-popover">
+                        <label class="pop-row">
+                            <input type="checkbox" bind:checked={$waitMode}>
+                            <span>等待模式（按對自動跳下一和弦）</span>
+                        </label>
+                        <label class="pop-row">
+                            <input type="checkbox" bind:checked={$strictOctave}>
+                            <span>嚴格八度（需彈奏指定八度）</span>
+                        </label>
+                        <label class="pop-row">
+                            <input type="checkbox" bind:checked={$midiAudioFeedback}>
+                            <span>瀏覽器即時發聲（主控鍵盤用）</span>
+                        </label>
+                    </div>
+                {/if}
+            </div>
         {/if}
 
         <button
@@ -173,7 +205,10 @@
     </div>
 
     {#if $audioStatus || $midiError}
-        <div class="status-text">{$midiError || $audioStatus}</div>
+        <div class="status-text" class:is-error={!!$midiError}>
+            <span>{$midiError || $audioStatus}</span>
+            <button type="button" class="status-close" on:click={dismissStatus} aria-label="關閉訊息">✕</button>
+        </div>
     {/if}
 </div>
 
@@ -269,16 +304,69 @@
     .beat-pip.on { background: var(--gold); transform: scale(1.3); }
     .beat-pip:first-child.on { background: var(--red); }
 
-    .bpm-wrap { display: flex; align-items: center; gap: 8px; }
+    .bpm-wrap { display: flex; align-items: center; gap: 6px; }
+    .bpm-step {
+        font-family: 'DM Mono', monospace;
+        font-size: 11px;
+        padding: 4px 6px;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        color: var(--text-mid);
+        border-radius: 3px;
+        cursor: pointer;
+    }
+    .bpm-step:hover { border-color: var(--gold); color: var(--gold); }
     .bpm-num { font-family: 'Bebas Neue', sans-serif; font-size: 22px; line-height: 1; color: var(--gold); min-width: 36px; text-align: right; }
     .bpm-unit { font-size: 10px; color: var(--text-dim); line-height: 1; }
     input[type=range] { width: 76px; accent-color: var(--gold); }
+
+    .midi-popover-wrap { position: relative; }
+    .midi-popover {
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        z-index: 80;
+        background: var(--surface);
+        border: 1px solid var(--gold-dim);
+        border-radius: 6px;
+        padding: 10px 12px;
+        min-width: 240px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .pop-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--text);
+        cursor: pointer;
+    }
+    .pop-row input { accent-color: var(--gold); }
 
     .status-text {
         width: 100%;
         font-size: 12px;
         color: var(--gold-light);
         padding-top: 2px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    .status-text.is-error {
+        color: #fca5a5;
+    }
+    .status-close {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text-mid);
+        font-size: 11px;
+        padding: 1px 6px;
+        border-radius: 3px;
+        cursor: pointer;
     }
 
     @media (max-width: 900px) {
